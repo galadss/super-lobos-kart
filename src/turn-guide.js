@@ -1,4 +1,4 @@
-import {angleDelta} from './handling.js';
+import {angleDelta,driftTier} from './handling.js';
 
 export function drawTurnGuide(ui,driver,track,reverse){
   const guide=ui.querySelector('.turn-guide');
@@ -7,7 +7,7 @@ export function drawTurnGuide(ui,driver,track,reverse){
   const meter=guide.querySelector('i');
   meter.hidden=!driver.drifting;
   meter.style.setProperty('--charge',Math.min(100,driver.driftTime/1.75*100)+'%');
-  const tier=driver.driftTime>=1.75?3:driver.driftTime>=1.05?2:driver.driftTime>=.42?1:0;
+  const tier=driftTier(driver.driftTime);
   meter.dataset.tier=tier;
   let cue='';
   if(!reverse&&!driver.ejected&&driver.speed>1.2){

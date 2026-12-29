@@ -6,7 +6,7 @@ Jogo de corrida em Three.js com nove pilotos, oito Grand Prix e 32 circuitos fix
 
 ## Primeira corrida
 
-Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e selecione a pista e o piloto. Clique em **Personalizar** para montar seu kart. O kart mantém o rumo ao soltar a direção. Freie antes das curvas. Para entrar em drift, vire e segure o pulo. Mantenha o esterço ao aterrissar e solte o pulo quando o medidor encher. Pular sem virar produz um salto mais alto.
+Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e selecione a pista e o piloto. Clique em **Personalizar** para montar seu kart. O kart mantém o rumo ao soltar a direção. Freie antes das curvas. Para entrar em drift, vire e segure o pulo. Depois de pousar, mantenha o pulo pressionado. Solte a direção para manter o arco, vire para dentro para fechá-lo e para fora para abri-lo. Solte o pulo para usar o turbo. Frear forte cancela a carga. Pular sem virar produz um salto mais alto.
 
 | Ação | Teclado | Controle com mapeamento padrão |
 | --- | --- | --- |
@@ -30,11 +30,25 @@ Para voar, pule de novo antes de aterrissar. Um terceiro toque fecha as asas. Co
 
 Experimente **Além do Céu → Voo da Matilha** para três loops. Use as faixas amarelas e turquesa e segure o acelerador para subir. Para explorar o fundo do mar e o túnel sob o lago, procure **Mar de Safira**. Em **Picos do Trovão → Alto da Tempestade** há uma sequência de descidas íngremes.
 
-As caixas levam 6,5 segundos para reaparecer. O número no local mostra o tempo restante. O primeiro kart que cruza a caixa com um espaço livre recebe o poder.
+As caixas levam 6,5 segundos para reaparecer. O número no local mostra o tempo restante. O primeiro kart que a cruza fica com o poder. Com os dois espaços ocupados, ela segue o kart fechada. Use um item para abrir a primeira da fila. Encoste em uma caixa de um rival com um espaço livre para roubá-la. O escudo do Lobinho impede o roubo.
+
+## Pistas, som e conquistas
+
+Em **Aurora Boreal**, Picos da Aurora tem um túnel diurno, Vale dos Lobos acontece ao entardecer e Geleira do Norte traz curvas fechadas à noite. Em 17 circuitos há precipícios. Os traços laranja nas bordas indicam trechos abertos, e as barreiras iluminadas seguram o kart. Após uma queda o resgate devolve o piloto à pista com proteção temporária.
+
+O primeiro kart a completar três voltas encerra a prova solo. A posição de quem ainda corre é determinada pela distância percorrida. O pódio mostra os três primeiros e volta à seleção depois de 12 segundos. Nos GPs, confirme **Próxima etapa** até a classificação final. As 12 conquistas ficam no aparelho em que você joga.
+
+As 32 faixas instrumentais foram preparadas a partir de oito suítes originais, uma por campeonato. Cada etapa usa um trecho diferente em repetição de 31,6 segundos. A música começa na largada. Mude os volumes em **Opções**. O botão de cada canal percorre os níveis de 0% a 100%. No navegador, se o áudio ainda estiver bloqueado pelo início automático, clique ou aperte uma tecla.
+
+### Como funciona o drift
+
+A direção do chassi e a velocidade de deslocamento são independentes durante a derrapagem. O ângulo entre ambas dá uma medida do deslizamento lateral, como descrito nos [estudos de dinâmica veicular de Stanford](https://ddl.stanford.edu/publications/thesis/dynamics-and-control-drifting-automobiles). A simulação usa um modelo arcade de curvatura e aderência limitada. A trajetória vem da direção do jogador, sem esterço automático para seguir a pista.
+
+A mecânica de segurar o pulo, modular a curva e liberar um impulso progressivo usa como referência as [técnicas de corrida descritas pela Nintendo](https://www.nintendo.com/jp/ichikara/aabpa/index_en.html). Aqui, além da duração, contam a velocidade, a rotação e o deslizamento. Raspar na barreira suspende a carga. As faíscas passam por azul, prata e dourado. A saída dá 12, 22 ou 35 pontos de nitro.
 
 ## Multiplayer
 
-Abra **Multiplayer → Criar sala**. Escolha o circuito, um piloto e o limite de 2 a 9 pilotos. Outra pessoa pode entrar na sala enquanto ela estiver aguardando ou assistir inclusive durante uma corrida. Cada piloto humano precisa escolher um personagem livre. O anfitrião seleciona **Ir à oficina** depois que os pilotos entram. A largada espera todos confirmarem as peças. Espectadores não precisam confirmar. A IA completa o grid. As salas da versão 1.1 aparecem apenas para clientes com o mesmo protocolo. Quando o primeiro humano completa três voltas, a corrida termina.
+Abra **Multiplayer → Criar sala**. Escolha o circuito, um piloto e o limite de 2 a 9 pilotos. Outra pessoa pode entrar na sala enquanto ela estiver aguardando ou assistir inclusive durante uma corrida. Cada piloto humano precisa escolher um personagem livre. O anfitrião seleciona **Ir à oficina** depois que os pilotos entram. A largada espera todos confirmarem as peças. Espectadores não precisam confirmar. A IA completa o grid. As salas da versão 1.2 aparecem apenas para clientes com o mesmo protocolo. Quando o primeiro humano completa três voltas, a corrida termina.
 
 O anfitrião executa a simulação. Mantenha o jogo aberto em primeiro plano. Se o anfitrião sair, a sala encerra. Na lista, o ping mede a ida e volta entre o anfitrião e a central. Após entrar, o convidado mede a latência diretamente por WebRTC. Pode haver até oito espectadores em uma sala.
 

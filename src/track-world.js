@@ -1,3 +1,6 @@
+import {asphalt,roadside} from './lighting.js';
+import {inTunnel} from './environment.js';
+import {tileSurface,viewDistance} from './visibility.js';
 import {safePhases} from './coaster.js';
 import {buildEffects} from './world-effects.js';
 import * as THREE from 'three';
@@ -29,11 +32,11 @@ function material(color,emissive=0) {
 // part of the second strip is paved, so the merge has no coplanar faces.
 function pavement(parent,track,shortcut,{road,edge,light,dark}) {
   const H=ROAD_HALF, shoulder=2, layers=new Map();
-  const count=Math.ceil(track.length/3)*2;
+  const count=Math.ceil(track.length/3)*2,uv=[];
   function section(i) {
     const phase=i/count*TAU,p=track.sample(phase);
     const shift=shortcut.offset((phase-shortcut.entry)/(shortcut.exit-shortcut.entry));
-    return {...p,shift,dx:Math.cos(p.yaw),dz:-Math.sin(p.yaw)};
+    return {...p,shift,d:i/count*track.length,t:+inTunnel(track,phase),dx:Math.cos(p.yaw),dz:-Math.sin(p.yaw)};
   }
   function vertex(out,p,x,y) {
     const angle=p.pitch||0,shift=y*Math.sin(angle);
@@ -49,6 +52,7 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
       vertex(positions,b,nextLeft,y0);
       vertex(positions,a,right,y1);
       vertex(positions,b,nextRight,y1);
+      if(mat===road)uv.push(left,a.d,a.t,nextLeft,b.d,b.t,right,a.d,a.t,nextRight,b.d,b.t);
       indices.push(n,n+1,n+2,n+2,n+1,n+3);
     }
     function border(side,offsetA,offsetB,width=shoulder){
@@ -83,8 +87,8 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
     geometry.setIndex(indices);
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.computeVertexNormals();
-    const mesh=new THREE.Mesh(geometry,mat);
-    mesh.receiveShadow=true;parent.add(mesh);
+    if(mat===road)geometry.setAttribute('laneUV',new THREE.Float32BufferAttribute(uv,3));
+    tileSurface(parent,geometry,mat);
   }
 }
 
@@ -189,7 +193,8 @@ function terrain(parent,track,shortcut,theme) {
     const y=track.theme==='sky'?-72+hills*.45:surface
       ?Math.min(floor[i],pos.getY(i)-1.2+.5*Math.sin(x*.35+z*.15))
       :Math.min(floor[i],THREE.MathUtils.lerp(pos.getY(i),hills*(track.theme==='mountain'?2.3:1),blend));
-    pos.setY(i,track.biome==='deep'?Math.min(-9,y-10):y);
+    const recess=track.drop&&track.theme!=='sky'?14*(1-blend):0;
+    pos.setY(i,track.biome==='deep'?Math.min(-9,y-10):y-recess);
     const ripple=Math.sin(x*.18+z*.67+Math.sin(z*.13));
     if(track.theme==='lava')color.set(ripple>.55?'#ffbb24':'#f02a04');
     else color.copy(low).lerp(high,surface?.45+.4*ripple:THREE.MathUtils.clamp((y+2)/22,0,.8));colors.push(color.r,color.g,color.b);
@@ -197,7 +202,7 @@ function terrain(parent,track,shortcut,theme) {
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,emissive:track.theme==='lava'?0xc42002:0}));
   mesh.material.userData.transient=true;
-  mesh.receiveShadow=true;mesh.visible=track.biome!=='space';parent.add(mesh);
+  if(track.biome!=='space')tileSurface(parent,geo,mesh.material);
 
   // Use the actual terrain triangles to ground scenery, and reserve room
   // on both routes for the largest model footprint at this scale.
@@ -325,11 +330,12 @@ export function buildCircuitWorld(track,scene) {
   root.name=track.name;scene.add(root);
   const shortcut=makeShortcut(track),landscape=terrain(root,track,shortcut,theme);
   const paint={
-    road:material(theme.road,track.theme==='sea'?.21:track.loops.length?.27:0),edge:material(theme.edge,.18),
+    road:asphalt(material(theme.road,track.theme==='sea'?.21:track.loops.length?.27:.025),track),edge:material(theme.edge,.18),
     light:material('#e6f4ff',track.loops.length?.25:0),dark:material(theme.dark)
   };
   pavement(root,track,shortcut,paint);
   markings(root,track,shortcut,paint);
+  roadside(root,track,instanceBoxes,material);
 
   const ramps=[],obstacles=[],crates=[];
   const order=OBSTACLES.slice();
@@ -377,7 +383,7 @@ export function buildCircuitWorld(track,scene) {
     if(track.theme!=='sky')mountainRanges(root,track,landscape,random);
   }
   const update=buildEffects(root,track,landscape,random);
-  return {root,ramps,obstacles,crates,shortcut,update};
+  return {root,ramps,obstacles,crates,shortcut,update,view:viewDistance(root)};
 }
 export function disposeCircuitWorld(root,scene) {
   if(!root)return;

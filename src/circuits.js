@@ -1,3 +1,4 @@
+import {prepareEnvironment} from './environment.js';
 import {shapeCircuit} from './coaster.js';
 import * as THREE from 'three';
 import {generateTechnicalPolygon,roundTechnicalPolygon,interiorAngles} from './technical-layout.js';
@@ -96,6 +97,7 @@ export function createCircuit(index) {
     }
   };
   shapeCircuit(track);
+  prepareEnvironment(track);
   cache.set(index,track);
   return track;
 }

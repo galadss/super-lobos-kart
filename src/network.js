@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import {angleDelta} from './handling.js';
-const values=['distance','lane','jumpY','heading','speed','trickTimer','boostTime','shield','recovery','driftTime','slideYaw','spin','spinTime','score','nitro','finishTime','ejectionSpin','stamina'];
-const flags=['finished','drifting','shortcut','nitroActive','ejected','ai','flying'];
+const values=['distance','lane','jumpY','heading','speed','trickTimer','boostTime','shield','recovery','driftTime','slideYaw','spin','spinTime','score','nitro','finishTime','ejectionSpin','stamina','slip','throttle','reserve','steals','collected','feats'];
+const flags=['finished','drifting','shortcut','nitroActive','ejected','ai','flying','falling','braking'];
 const items=['Turbo','Míssil','Banana','Lobinho'];
 const clamp=(n,lo,hi)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):0;
 const round=n=>Math.round(n*1e6)/1e6;
@@ -28,7 +28,7 @@ export function readRace(S,data,pointAt,fx){
   S.racers.forEach((r,i)=>{
     const [v,f,inventory,flight]=data.k[i];
     const oldEject=r.ejected, oldShield=r.shield,oldSpin=r.spinTime;
-    const from={distance:r.distance,lane:r.lane,heading:r.heading,jumpY:r.jumpY};
+    const from={distance:r.distance,lane:r.lane,heading:r.heading,slip:r.slip,jumpY:r.jumpY};
     values.forEach((key,j)=>r[key]=v[j]);
     flags.forEach((key,j)=>r[key]=!!f[j]);
     r.items=[items[inventory[0]]||null,items[inventory[1]]||null];
@@ -41,7 +41,7 @@ export function readRace(S,data,pointAt,fx){
     if(r.spinTime>0&&!oldSpin)fx.burst(r.group.position,'banana',r);
     r.group.visible=!r.finished;
     if(!data.done&&previous>0&&!r.ejected&&!oldEject&&Math.abs(r.distance-from.distance)<.1)
-      r.smooth={from,to:{distance:r.distance,lane:r.lane,heading:r.heading,jumpY:r.jumpY},t:0,duration:clamp(data.clock-previous,.025,.085)};
+      r.smooth={from,to:{distance:r.distance,lane:r.lane,heading:r.heading,slip:r.slip,jumpY:r.jumpY},t:0,duration:clamp(data.clock-previous,.025,.085)};
     else r.smooth=null;
   });
   S.crates.forEach((c,i)=>{c.respawn=clamp(data.c?.[i],0,6.5);c.active=!c.respawn});
@@ -55,6 +55,7 @@ export function interpolatePack(S,dt){
     const s=r.smooth;
     s.t=Math.min(1,s.t+dt/s.duration);
     for(const key of ['lane','jumpY','distance'])r[key]=s.from[key]+(s.to[key]-s.from[key])*s.t;
+    r.slip=s.from.slip+(s.to.slip-s.from.slip)*s.t;
     r.heading=s.from.heading+angleDelta(s.to.heading,s.from.heading)*s.t;
     if(s.t===1)r.smooth=null;
   }

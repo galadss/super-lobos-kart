@@ -1,3 +1,4 @@
+import {edgeAt} from './environment.js';
 import {clampLane,LANE_LIMIT} from './road.js';
 
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -61,19 +62,45 @@ export function manualSteer(r,input,dt,road){
   const speed=Math.min(1.35,r.speed/8);
   const canSteer=r.knockTime>0?.12:r.spinTime>0?0:1;
   const maxRate=(1.53+.62*grip)/(1+.94*speed*speed);
-  const lock=r.drifting?1+Math.min(1,speed)*(.81+.065*r.drift):r.index===3?1.18:1;
-  const target=input*maxRate*lock*Math.min(1,r.speed*.86)*canSteer;
-  r.turnRate=approach(r.turnRate,target,input===0?21:9+grip*5,dt);
-  r.bearing=angleDelta(r.bearing+r.turnRate*dt,0);
-  const slip=angleDelta(r.bearing,r.travel);
-  r.travel+=slip*(1-Math.exp(-dt*(r.drifting?6.6:16+8*grip)));
-  r.travel=angleDelta(r.travel,0);
+  // In a slide the rear tyres lose lateral grip. The front axle steers
+  // the path, the body rotates into the bend faster than the velocity.
+  // Positive input is left in the game's XZ coordinate system.
+  if(r.drifting&&!r.driftSide&&Math.abs(input)>.18)r.driftSide=Math.sign(input);
+  if(!r.drifting)r.driftSide=0;
+  const side=r.driftSide||0;
+  let target=input*maxRate*(r.index===3?1.18:1)*Math.min(1,r.speed*.86);
+  if(r.shortHop)target*=.45;
+  let slipTarget=0;
+  if(side){
+    // Countersteering unloads the front axle without swapping the tail.
+    const into=clamp(input*side,-1,1);
+    const traction=clamp((r.speed-2)/2,0,1);
+    // With no stick input a slide has a predictable ~58 unit radius.
+    // Scale yaw rate with wheel speed (omega = v/R), capped by grip.
+    const skill=.90+.016*r.drift;
+    const curvature=into>0?1+.78*into:1+.938*into;
+    target=side*Math.min(2.2+.45*grip,r.speed*.168*skill*curvature)*traction;
+    slipTarget=side*(.425+.22*into)*traction;
+  }
+  r.turnRate=approach(r.turnRate,target*canSteer,side?6+grip*4:input===0?23:10+grip*5,dt);
+  r.travel=angleDelta(r.travel+r.turnRate*dt,0);
+  r.slip=approach(r.slip||0,slipTarget,side?11:14,dt);
+  r.bearing=angleDelta(r.travel+r.slip,0);
   r.heading=angleDelta(r.bearing,road.yaw);
   r.bend=Math.min(1,Math.abs(r.turnRate));
   r.steerSpeed=r.speed*10*Math.sin(angleDelta(r.travel,road.yaw))+r.pushSpeed;
   r.slideYaw=approach(r.slideYaw,r.knockTime>0?clamp(r.pushSpeed*.065,-.78,.78):0,14,dt);
   r.spinTime=Math.max(0,r.spinTime-dt);
   r.spin=r.spinTime>0?Math.PI*2*(1-r.spinTime/.68):0;
+}
+
+export const driftTier=t=>t>=1.75?3:t>=1.05?2:t>=.42?1:0;
+
+export function chargeDrift(r,dt){
+  if(!r.drifting||!r.driftSide||r.scrape>0)return;
+  const slide=clamp((Math.abs(r.slip)-.125)/.29,0,1);
+  const load=clamp(Math.abs(r.turnRate)*1.35,0,1)*clamp((r.speed-2.5)/2,0,1);
+  r.driftTime=Math.min(4,r.driftTime+dt*slide*load*(.55+r.drift*.08)*(r.index===0?1.35:1));
 }
 
 export function advanceHuman(r,track,pointAt,dt,scale){
@@ -109,11 +136,14 @@ export function advanceHuman(r,track,pointAt,dt,scale){
   r.knockTime=Math.max(0,r.knockTime-dt);
   r.lane=clampLane(probe.lane);
   if(!outside)return 0;
-  if(launch)return side;
+  const edge=edgeAt(track,r.distance,side);
+  if(edge<0&&!r.flying&&r.recovery<=0&&r.shield<=0)return side;
+  if(!edge&&launch)return side;
+  if(edge>0&&launch)r.pushSpeed*=-.24;
   // A barrier touch costs speed. Never point the kart along the track
   // automatically. A severe impact can throw it off the circuit.
   const normal=side*Math.sin(angleDelta(r.travel,end.yaw));
-  if(r.speed*normal>4.5 && r.recovery<=0 && r.shield<=0)return side;
+  if(!edge&&r.speed*normal>4.5 && r.recovery<=0 && r.shield<=0)return side;
   if(normal>0){
     r.speed=Math.max(0,r.speed-dt*Math.min(1,r.speed/3)*(2.6+12*normal));
     r.scrape=.22;

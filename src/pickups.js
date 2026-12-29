@@ -48,7 +48,7 @@ export function resolveCrates(S,dt,onCollect){
     if(!c.active)continue;
     let winner=null,first=Infinity;
     for(const r of S.racers){
-      if(r.ejected||r.finished||r.jumpY>2.4||!r.items.includes(null))continue;
+      if(r.ejected||r.finished||r.jumpY>2.4)continue;
       const travel=r.distance-r.previousDistance;
       if(!(travel>0))continue;
       const crossing=c.phase+(1+Math.floor((r.previousDistance-c.phase)/TAU))*TAU;
@@ -59,9 +59,89 @@ export function resolveCrates(S,dt,onCollect){
     }
     if(!winner)continue;
     c.active=false;c.respawn=respawn-(1-first)*dt;
-    const item=powers[Math.floor(Math.random()*powers.length)];
-    winner.items[winner.items.indexOf(null)]=item;
+    winner.collected=(winner.collected||0)+1;
     if(winner.index===8)winner.nitro=Math.min(100,winner.nitro+10);
-    onCollect(winner,item,c);
+    if(winner.items.includes(null))openBox(winner,onCollect,c);
+    else{
+      winner.reserve=(winner.reserve||0)+1;
+      winner.protectCargo=.45;
+      onCollect(winner,null,c);
+    }
   }
+}
+
+// The host only rolls an item when a box opens. While sealed it is a
+// physical target behind its owner, never a third usable inventory slot.
+function openBox(r,onCollect,crate){
+  const slot=r.items.indexOf(null);
+  if(slot<0)return;
+  const item=powers[Math.floor(Math.random()*powers.length)];
+  r.items[slot]=item;
+  onCollect(r,item,crate);
+}
+export function refill(r,onCollect){
+  if(!r.reserve||!r.items.includes(null))return;
+  r.reserve--;
+  openBox(r,onCollect);
+}
+const spacing=i=>3.25+i*1.75;
+function boxPose(owner,i,track,fork){
+  const d=owner.distance-track.phaseForUnits(spacing(i));
+  const lane=owner.lane+(owner.shortcut?roadOffset({distance:d,shortcut:true},fork):0);
+  return {distance:d,lane,height:owner.jumpY+.86};
+}
+export function stealBoxes(S,track,dt,onCollect,onSteal){
+  for(const r of S.racers){
+    if(!r.reserve||r.ejected||r.finished)continue;
+    r.protectCargo=Math.max(0,(r.protectCargo||0)-dt);
+    if(r.protectCargo||r.shield>0)continue;
+    let nearest=Infinity,thief;
+    for(const q of S.racers){
+      if(q===r||q.ejected||q.finished||!q.items.includes(null)||q.spinTime>0)continue;
+      const gap=(r.distance-q.distance)/TAU;
+      const behind=(gap-Math.round(gap))*track.length;
+      const index=Math.max(0,Math.min(r.reserve-1,Math.round((behind-spacing(0))/1.75)));
+      const dx=behind-spacing(index);
+      if(Math.abs(dx)>2.04)continue;
+      const cargo=boxPose(r,index,track,S.secret);
+      const dz=q.lane+roadOffset(q,S.secret)-cargo.lane;
+      const dist=dx*dx+dz*dz;
+      if(Math.abs(dz)>1.65||Math.abs(q.jumpY+.8-cargo.height)>1.16||dist>=nearest)continue;
+      nearest=dist;thief=q;
+    }
+    if(!thief)continue;
+    r.reserve--;r.protectCargo=.9;
+    thief.steals=(thief.steals||0)+1;
+    openBox(thief,onCollect);
+    onSteal(thief,r);
+  }
+}
+
+export function cargoRenderer(scene,box){
+  // At most two pickups per gate, eight gates, three laps per kart.
+  const train=new THREE.InstancedMesh(box.geometry.clone(),box.material,9*48);
+  train.frustumCulled=false;train.visible=false;
+  train.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(train);
+  const pose=new THREE.Object3D();
+  function draw(S,track){
+    let count=0;
+    if(S.view==='race')for(const r of S.racers){
+      if(r.ejected||r.finished)continue;
+      for(let i=0;i<Math.min(48,r.reserve);i++){
+        const c=boxPose(r,i,track,S.secret),p=track.sample(c.distance,c.lane);
+        const h=c.height+.1*Math.sin(4*S.time+i);
+        const a=p.pitch||0;
+        pose.position.set(p.x-h*Math.sin(a)*Math.sin(p.yaw),p.y+h*Math.cos(a),p.z-h*Math.sin(a)*Math.cos(p.yaw));
+        pose.rotation.set(-a,p.yaw,0,'YXZ');
+        pose.rotateY(S.time*2+i);
+        pose.scale.setScalar(.67);
+        pose.updateMatrix();
+        train.setMatrixAt(count++,pose.matrix);
+      }
+    }
+    train.count=count;train.visible=count>0;
+    if(count)train.instanceMatrix.needsUpdate=true;
+  }
+  return draw;
 }

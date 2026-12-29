@@ -11,7 +11,7 @@ const icons=[
 ];
 const icon=i=>'<svg viewBox="0 0 32 32" aria-hidden="true">'+icons[i]+'</svg>';
 const metric=(key,v)=>key==='max'?Math.round(v*20)+' km/h':v.toFixed(1).replace('.',',')+(key==='air'?' s':'');
-const angles=[-1.03,-.56,2.63,-2.47];
+const angles=[.48,-.56,2.63,-2.47];
 export function makeGarage(ui,renderer,world,drivers,groups){
   const studio=new THREE.Scene(),cam=new THREE.PerspectiveCamera(34,1,.1,40);
   studio.background=new THREE.Color('#07172b');
@@ -93,8 +93,8 @@ export function makeGarage(ui,renderer,world,drivers,groups){
     const radius=Math.max(category===3?6.8:6, (category===3?9:7)/cam.aspect);
     cam.position.set(radius*Math.sin(angle),.83+radius*.43,radius*Math.cos(angle));
     cam.lookAt(0,.85,0);
-    const front=Math.cos(angle)>0;
-    group.userData.driverFrontSprite.visible=front;group.userData.driverBackSprite.visible=!front;
+    group.userData.driver.visible=true;
+    group.userData.head.rotation.set(0,0,0);group.userData.head.position.x=0;
     const vp=[rect.left,innerHeight-rect.bottom,rect.width,rect.height];
     renderer.setScissor(...vp);renderer.setScissorTest(true);renderer.setViewport(...vp);
     renderer.render(studio,cam);

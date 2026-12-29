@@ -32,7 +32,7 @@ function transact(directory, request) {
   const result = (body,write=true) => ({body,write});
   const {action,id,token,slot} = request;
 
-  const protocol=request.protocol===2?2:1;
+  const protocol=[2,3].includes(request.protocol)?request.protocol:1;
   if (action === 'list') return result({rooms:rooms.filter(r=>(r.protocol||1)===protocol).map(summary)},false);
   if (action === 'create') {
     const {capacity,trackIndex} = request;
@@ -193,7 +193,7 @@ export function lobbyHandler({local=false}={}) {
     if (!['GET','POST'].includes(req.method)) return send(405,{error:'Método inválido.'});
     try {
       const request = req.method === 'GET' ? {action:'list'} : await payload(req);
-      request.protocol=new URL(req.url,'http://localhost').searchParams.get('protocol')==='2'?2:1;
+      request.protocol=Number(new URL(req.url,'http://localhost').searchParams.get('protocol'));
       // Per-process burst guard for anonymous sessions. Room and vacancy
       // limits are enforced separately inside the shared transaction.
       if (request.action === 'create' || request.action === 'join') {

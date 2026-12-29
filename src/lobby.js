@@ -4,7 +4,7 @@ import {CIRCUITS,GRAND_PRIX} from './circuits.js';
 import {playerName,cleanName} from './player-ui.js';
 import './lobby.css';
 
-const endpoint=(import.meta.env.VITE_LOBBY_URL||'').replace(/\/$/,'')+'/api/lobby?protocol=2';
+const endpoint=(import.meta.env.VITE_LOBBY_URL||'').replace(/\/$/,'')+'/api/lobby?protocol=3';
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const esc=s=>cleanName(s)||'Piloto';
 const iceServers=import.meta.env.VITE_RTC_ICE_SERVERS?JSON.parse(import.meta.env.VITE_RTC_ICE_SERVERS):[{urls:'stun:stun.l.google.com:19302'}];
