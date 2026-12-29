@@ -1,3 +1,5 @@
+import {abilities} from './parts.js';
+
 export const drivers = [
   { name: 'Rod',    color: '#8a50ed', max: 9.0, accel: 5.7, launch: 5.4, drift:  9.3, handling:  6.5, role: 'Drift veloz' },
   { name: 'Clydes', color: '#f2d83c', max: 7.8, accel: 6.4, launch: 10,  drift:  7.3, handling:  7.2, role: 'Largada' },
@@ -8,7 +10,10 @@ export const drivers = [
   { name: 'Gio',    color: '#e7edf1', max: 9.2, accel: 8.7, launch: 3.6, drift:  6.1, handling:  4.7, role: 'Retomada' },
   { name: 'Zane',   color: '#22b9dd', max: 9.8, accel: 3.0, launch: 5.6, drift:  6.3, handling:  4.1, role: 'Velocidade final' },
   { name: 'Vodka',  color: '#f49b2c', max: 7.3, accel: 9.8, launch: 9.2, drift:  6.5, handling:  8.6, role: 'Aceleração' }
-];
+].map((d,i)=>({
+  ...d,ability:abilities[i],max:Math.round(d.max*8.2)/10,accel:Math.round(d.accel*8)/10,
+  handling:Math.round(d.handling*8.5)/10,launch:Math.round(d.launch*8.4)/10,drift:Math.round(d.drift*8.4)/10
+}));
 
 const stats = [
   ['max', 'Vel. máxima', 'Velocidade máxima sem turbo'],
@@ -64,10 +69,10 @@ export function driverSelection(selected, trackName) {
         </div>
         <div class="inspector-name">
           <h2>${driver.name}</h2>
-          <small>${driver.role}</small>
+          <small>${driver.ability[0]}</small>
         </div>
         <div class="pilot-stats">${stats.map(stat => statRow(driver, stat)).join('')}</div>
-        <button class="primary-cta" data-action="launch">LARGAR <span>→</span></button>
+        <button class="primary-cta" data-action="launch">PERSONALIZAR <span>→</span></button>
       </aside>
     </div>
     <button class="back-link" data-action="return-course">← TROCAR PERCURSO</button>

@@ -10,7 +10,7 @@ export function applyEngine(r,dt,throttle,brake,nitro,pace=1) {
   const torque=(.44+.17*r.accel)*(1-launch)+(.28+.028*r.launch**2)*launch;
   const boost=r.boostTime>0;
   const bendLoss=r.bend*(10.5-r.handling)*(r.drifting ? .004 : .017);
-  const limit=r.max*pace*(1-bendLoss)+(boost?2.8:0)+(nitro?2.7:0);
+  const limit=r.max*pace*(1-bendLoss)+(boost?2.8*(r.index===2?1.35:1):0)+(nitro?2.7:0);
   const stunned=r.knockTime>0 || r.spinTime>0;
   if(brake>0)r.speed=Math.max(0,r.speed-dt*(1.6+3*brake));
   else if(r.speed>limit)r.speed=Math.max(limit,r.speed-4.8*dt);
@@ -61,7 +61,7 @@ export function manualSteer(r,input,dt,road){
   const speed=Math.min(1.35,r.speed/8);
   const canSteer=r.knockTime>0?.12:r.spinTime>0?0:1;
   const maxRate=(1.53+.62*grip)/(1+.94*speed*speed);
-  const lock=r.drifting?1+Math.min(1,speed)*(.81+.065*r.drift):1;
+  const lock=r.drifting?1+Math.min(1,speed)*(.81+.065*r.drift):r.index===3?1.18:1;
   const target=input*maxRate*lock*Math.min(1,r.speed*.86)*canSteer;
   r.turnRate=approach(r.turnRate,target,input===0?21:9+grip*5,dt);
   r.bearing=angleDelta(r.bearing+r.turnRate*dt,0);
@@ -78,13 +78,22 @@ export function manualSteer(r,input,dt,road){
 
 export function advanceHuman(r,track,pointAt,dt,scale){
   const here=pointAt(r),step=r.speed*dt*scale;
+  if(here.loop){
+    // A vertical tangent cannot be projected onto the XZ plane.
+    const turn=angleDelta(r.travel,here.yaw);
+    r.distance+=track.phaseForUnits(step*Math.cos(turn));
+    r.lane=clampLane(r.lane+step*Math.sin(turn)+dt*r.pushSpeed);
+    r.pushSpeed*=Math.exp(-5*dt);
+    r.knockTime=Math.max(0,r.knockTime-dt);
+    return 0;
+  }
   const x=here.x+step*Math.sin(r.travel)+r.pushSpeed*dt*Math.cos(here.yaw);
   const z=here.z+step*Math.cos(r.travel)-r.pushSpeed*dt*Math.sin(here.yaw);
   const probe={distance:r.distance,lane:r.lane,shortcut:r.shortcut};
   // Solve for the closest point on the same piece of asphalt. Projecting
   // a world displacement prevents bends from dragging the kart around.
   let end=here;
-  for(let i=0;i<3;i++){
+  for(let i=0;i<3&&!end.loop;i++){
     const dx=x-end.x,dz=z-end.z;
     const cos=Math.cos(end.yaw),sin=Math.sin(end.yaw);
     probe.distance+=track.phaseForUnits(dx*sin+dz*cos);

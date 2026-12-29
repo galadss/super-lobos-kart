@@ -1,0 +1,72 @@
+{
+  "name": "super-lobos-kart",
+  "productName": "Super Lobos Kart",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Launcher e jogo Super Lobos Kart",
+  "author": "galadss",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.lobosbrancos.superloboskart",
+    "productName": "Super Lobos Kart",
+    "directories": {
+      "output": "../out/electron"
+    },
+    "files": [
+      "*.cjs",
+      "launcher/**",
+      "package.json",
+      {
+        "from": "../../dist",
+        "to": "game"
+      },
+      {
+        "from": "../../node_modules/@fontsource/barlow-condensed/files",
+        "to": "launcher",
+        "filter": [
+          "barlow-condensed-latin-900-italic.woff2"
+        ]
+      }
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/galadss/super-lobos-kart/releases/latest/download/"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "../../public/images/kart-4.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "artifactName": "Super-Lobos-Kart-Setup.exe",
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046",
+      "include": "welcome.nsh"
+    },
+    "compression": "normal"
+  }
+}

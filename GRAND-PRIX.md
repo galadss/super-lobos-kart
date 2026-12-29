@@ -14,7 +14,7 @@ As duas primeiras pistas dos quatro Grand Prix originais mantêm seus formatos. 
 
 ## Disputas na pista
 
-Os 32 circuitos e seus atalhos têm 16,8 unidades de largura. Cada kart ocupa 2,5 unidades. Com quatro pilotos centralizados nas faixas, sobram 1,3 unidade entre karts e 1,45 de cada lado até a borda. As faixas são referências visuais e a direção é livre. Os nove pilotos largam em três filas de 4, 4 e 1.
+Os 32 circuitos e seus atalhos têm 16,8 unidades de largura. Cada kart ocupa 2,5 unidades. Com quatro pilotos centralizados nas faixas, sobram 1,3 unidade entre karts e 1,45 de cada lado até a borda. As faixas são referências visuais e a direção é livre. O grid sorteia os nove pilotos em duas colunas e cinco filas de 2, 2, 2, 2 e 1. Os centros das colunas ficam a 7,4 unidades de distância, com 9 unidades entre filas e defasagem de 1,7 entre as colunas. No multiplayer o anfitrião envia um único sorteio aos pilotos e espectadores.
 
 Todos os pilotos podem colidir entre si. Toques laterais afastam os karts. Uma batida traseira com diferença de velocidade pode fazer o adversário derrapar. Para empurrá-lo para a esquerda, acerte o lado direito da traseira. O nitro ajuda. Se o rival sair pela borda durante a derrapagem ou se o impacto for muito forte, você ganha 250 pontos de ação e 24 de nitro. O escudo do Lobinho impede o arremesso.
 
@@ -24,17 +24,23 @@ As marcas laranjas avisam sobre obstáculos, e as verdes indicam rampas. As caix
 
 O arranque define a saída até 40 km/h. A aceleração rege a retomada em velocidades maiores. A agilidade ajuda a mudar de faixa e a manter velocidade nas curvas. O atributo de drift acelera a carga do turbo ao segurar o pulo na aterrissagem.
 
-| Piloto | Máxima sem turbo | Tempo aproximado até a máxima em reta | Especialidade |
-| --- | ---: | ---: | --- |
-| Rod | 180 km/h | 6,7 s | Drift em alta velocidade |
-| Clydes | 156 km/h | 4,6 s | Melhor arranque |
-| Micas | 174 km/h | 5,1 s | Arranque e reta |
-| Luiz | 138 km/h | 3,9 s | Melhor agilidade |
-| Jeff | 164 km/h | 4,6 s | Equilíbrio |
-| Ale | 152 km/h | 4,4 s | Carga de drift mais rápida |
-| Gio | 184 km/h | 6,3 s | Retomada depois dos 40 km/h |
-| Zane | 196 km/h | 10,0 s | Maior velocidade final |
-| Vodka | 146 km/h | 3,3 s | Menor tempo até a máxima |
+As velocidades abaixo são os valores básicos da seleção. O painel da oficina calcula o resultado com as quatro peças equipadas.
+
+| Piloto | Base | Habilidade | Efeito |
+| --- | ---: | --- | --- |
+| Rod | 148 km/h | Faísca roxa | Carrega o drift 35% mais rápido |
+| Clydes | 128 km/h | Largada relâmpago | Larga com um Turbo |
+| Micas | 142 km/h | Pós-combustão | Aumenta em 35% o bônus de velocidade do turbo |
+| Luiz | 114 km/h | Traçado preciso | Vira 18% mais rápido fora do drift |
+| Jeff | 134 km/h | Acrobata | Recupera 26 pontos de nitro por manobra |
+| Ale | 124 km/h | Asa livre | Ganha 1,2 s de voo |
+| Gio | 150 km/h | Blindagem | Sofre 45% menos empurrão nas colisões |
+| Zane | 160 km/h | Reserva azul | Consome 30% menos nitro |
+| Vodka | 120 km/h | Caça-caixas | Ganha 10 pontos de nitro a cada caixa |
+
+## Trechos especiais
+
+Doze circuitos têm 18 loops no total. Há duas faixas de aceleração antes de cada entrada. Uma tentativa com pouca velocidade na subida reposiciona o kart antes das faixas. Os percursos orbitais, submersos, em túneis e nas montanhas fazem parte dos mesmos oito Grand Prix. O catálogo identifica o ambiente, o número de loops e a quantidade de túneis de vidro em cada pista.
 
 ## Modelos 3D
 

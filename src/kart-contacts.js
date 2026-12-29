@@ -8,14 +8,22 @@ const SKIN = .003;
 function footprint(racer, pointAtRacer) {
   const p = pointAtRacer(racer);
   return {
-    racer, x:p.x, y:p.y + racer.jumpY, z:p.z,
+    loop:p.loop, steep:Math.abs(p.grade)>.19,racer, x:p.x, y:p.y + racer.jumpY, z:p.z,
     sin:Math.sin(p.yaw+racer.heading), cos:Math.cos(p.yaw+racer.heading)
   };
 }
 
 // Project both chassis onto the lateral and forward axes of each kart.
 // World coordinates also handle the lap seam and cars on separate branches.
-function overlap(a, b) {
+function overlap(a, b, track) {
+  if((a.loop||b.loop||a.steep||b.steep)&&!a.racer.shortcut&&!b.racer.shortcut){
+    // Unroll the road for the footprint test on vertical and inverted sections.
+    const delta=(b.racer.distance-a.racer.distance)/(Math.PI*2);
+    const dz=(delta-Math.round(delta))*track.length;
+    if(Math.abs(dz)>5)return null;
+    const flat=(r,z)=>({x:r.lane,y:r.jumpY,z,cos:Math.cos(r.heading),sin:Math.sin(r.heading)});
+    return overlap(flat(a.racer,0),flat(b.racer,dz),track);
+  }
   const x = b.x-a.x, z = b.z-a.z;
   if (x*x+z*z >= REACH_SQ || Math.abs(a.y-b.y) >= 1.12) return null;
   const cos = Math.abs(a.cos*b.cos + a.sin*b.sin);
@@ -46,7 +54,7 @@ function bumpSides(a, b, sign) {
   const impulse = Math.min(7, 2.4 + closing*.4);
   for (const r of [a,b]) {
     if (r.shield > 0) continue;
-    r.pushSpeed = (r === a ? -sign : sign)*impulse;
+    r.pushSpeed = (r === a ? -sign : sign)*impulse*(r.index===6?.55:1);
     r.speed *= .96;
   }
 }
@@ -72,7 +80,7 @@ export function resolveKartContacts(racers, track, pointAtRacer, time, onContact
       for (let j=i+1; j<cars.length; j++) {
         const b = cars[j].racer;
         if (b.ejected) continue;
-        const hit = overlap(cars[i],cars[j]);
+        const hit = overlap(cars[i],cars[j],track);
         if (!hit) continue;
         const rear = hit.aBehind ? a : b, front = hit.aBehind ? b : a;
         const closing = Math.max(0, rear.speed-front.speed);

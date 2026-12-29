@@ -1,3 +1,4 @@
+import {shapeCircuit} from './coaster.js';
 import * as THREE from 'three';
 import {generateTechnicalPolygon,roundTechnicalPolygon,interiorAngles} from './technical-layout.js';
 
@@ -11,8 +12,8 @@ export const GRAND_PRIX = [
   {name:'Floresta Selvagem', region:'Bosques ancestrais', theme:'forest', color:'#72e99a', circuits:['Trilha dos Cedros','Raízes do Vale','Mata Esmeralda','Cachoeira Verde']},
   {name:'Forja Vulcânica', region:'Campos de lava', theme:'lava', color:'#ff8853', circuits:['Caldeira Rubra','Rio de Magma','Forja de Obsidiana','Cinzas do Vulcão']},
   {name:'Desfiladeiro Solar', region:'Cânions dourados', theme:'desert', color:'#ffd36b', circuits:['Arco de Arenito','Dunas de Ouro','Passo do Falcão','Fenda Solar']},
-  {name:'Reino das Nuvens',region:'Ilhas flutuantes',theme:'sky',color:'#d4aaff',circuits:['Cais Celeste','Torres de Éter','Jardins Suspensos','Voo da Matilha']},
-  {name:'Mar de Safira',region:'Arquipélago tropical',theme:'sea',color:'#31efea',circuits:['Porto dos Ventos','Passagem Coral','Baía dos Faróis','Maré Alta']},
+  {name:'Além do Céu',region:'Órbita e ilhas flutuantes',theme:'sky',color:'#d4aaff',circuits:['Anéis de Órion','Espiral Lunar','Jardins Suspensos','Voo da Matilha']},
+  {name:'Mar de Safira',region:'Lagos e profundezas',theme:'sea',color:'#31efea',circuits:['Cidade Submersa','Abismo Coral','Lago de Vidro','Maré Dupla']},
   {name:'Rali da Terra',region:'Campos e trilhas de barro',theme:'earth',color:'#f6bb7a',circuits:['Terra Batida','Fazenda do Sol','Vale dos Moinhos','Serra Vermelha']},
   {name:'Picos do Trovão',region:'Montanhas e precipícios',theme:'mountain',color:'#b1d8ff',circuits:['Serra do Lobo','Passo das Águias','Alto da Tempestade','Cume do Mundo']}
 ];
@@ -94,6 +95,7 @@ export function createCircuit(index) {
         z:lerp(a.z,b.z)-dx/n*lane, yaw:Math.atan2(dx,dz), grade:lerp(a.grade,b.grade),bank:lerp(a.bank,b.bank)};
     }
   };
+  shapeCircuit(track);
   cache.set(index,track);
   return track;
 }

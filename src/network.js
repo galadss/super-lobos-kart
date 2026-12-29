@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import {angleDelta} from './handling.js';
-const values=['distance','lane','jumpY','heading','speed','trickTimer','boostTime','shield','recovery','driftTime','slideYaw','spin','spinTime','score','nitro','finishTime','ejectionSpin'];
-const flags=['finished','drifting','shortcut','nitroActive','ejected','ai'];
+const values=['distance','lane','jumpY','heading','speed','trickTimer','boostTime','shield','recovery','driftTime','slideYaw','spin','spinTime','score','nitro','finishTime','ejectionSpin','stamina'];
+const flags=['finished','drifting','shortcut','nitroActive','ejected','ai','flying'];
 const items=['Turbo','Míssil','Banana','Lobinho'];
 const clamp=(n,lo,hi)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):0;
 const round=n=>Math.round(n*1e6)/1e6;
@@ -13,7 +13,7 @@ export function packRace(S,done){
   return {clock:S.time,count:S.countdown,done,message:S.racers.map(r=>r.noticeEnd>S.time?r.notice:''),
     k:S.racers.map(r=>[values.map(v=>round(r[v]||0)),flags.map(f=>!!r[f]),r.items.map(item=>items.indexOf(item)),
       r.ejected?[r.ejectionKartPosition.toArray(),r.ejectionDriverPosition.toArray()]:null]),
-    c:S.crates.map(c=>c.active),
+    c:S.crates.map(c=>round(c.respawn)),
     h:S.hazards.map(h=>[h.distance,h.lane,h.life]),
     m:S.missiles.map(m=>[m.position.toArray(),m.direction.toArray()])};
 }
@@ -44,7 +44,7 @@ export function readRace(S,data,pointAt,fx){
       r.smooth={from,to:{distance:r.distance,lane:r.lane,heading:r.heading,jumpY:r.jumpY},t:0,duration:clamp(data.clock-previous,.025,.085)};
     else r.smooth=null;
   });
-  S.crates.forEach((c,i)=>c.active=c.group.visible=!!data.c?.[i]);
+  S.crates.forEach((c,i)=>{c.respawn=clamp(data.c?.[i],0,6.5);c.active=!c.respawn});
   S.hazards=(data.h||[]).slice(0,64).map(([d,l,life])=>({position:pointAt(d,l),life}));
   S.missiles=(data.m||[]).slice(0,24).map(([p,d])=>({position:new Vector3().fromArray(p),direction:new Vector3().fromArray(d)}));
   return true;

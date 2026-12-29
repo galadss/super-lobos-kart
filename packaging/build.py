@@ -7,7 +7,6 @@ out=here/'out'
 dist=here.parent/'dist'
 sdk=cache/'build-tools_r35.0.1_windows'/'android-15'
 platform=cache/'platform-35_r02'/'android-35'/'android.jar'
-webview=cache/'microsoft.web.webview2.1.0.3537.50'
 for folder in (cache,out):
     folder.mkdir(exist_ok=True)
 assert (dist/'index.html').is_file(),'Execute npm run build primeiro.'
@@ -19,23 +18,18 @@ def get(name,url):
     folder=cache/dest.stem
     if not folder.is_dir():
         with zipfile.ZipFile(dest) as file: file.extractall(folder)
-def windows(tmp):
-    get(webview.name+'.nupkg','https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3537.50/microsoft.web.webview2.1.0.3537.50.nupkg')
-    csc=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-    options=[csc,'/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001']
-    refs=[webview/'lib/net462'/('Microsoft.Web.WebView2.'+part+'.dll') for part in ['Core','WinForms']]
-    exe=tmp/'SuperLobosKart.exe'
-    run(*options,'/out:'+str(exe),*['/reference:'+str(p) for p in refs],here/'Game.cs')
-    archive=tmp/'game.zip'
-    with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as f:
-        for p in [exe,*refs,webview/'LICENSE.txt',webview/'runtimes/win-x64/native/WebView2Loader.dll']: f.write(p,p.name)
-        for p in dist.rglob('*'):
-            if p.is_file(): f.write(p,'web/'+p.relative_to(dist).as_posix())
-    run(*options,'/reference:System.IO.Compression.dll','/resource:'+str(archive)+',game.zip','/out:'+str(out/'Super-Lobos-Kart-Setup.exe'),here/'Setup.cs')
+def windows():
+    folder=here/'electron'
+    npm=shutil.which('npm.cmd')
+    if not npm: raise RuntimeError('Instale o Node.js para compilar o pacote do Windows.')
+    run(npm,'--prefix',folder,'ci','--no-audit','--no-fund')
+    run(npm,'--prefix',folder,'run','pack')
+    for name in ['Super-Lobos-Kart-Setup.exe','Super-Lobos-Kart-Setup.exe.blockmap','latest.yml']:
+        shutil.copyfile(out/'electron'/name,out/name)
 
 def linux():
     control='''Package: super-lobos-kart
-Version: 1.0.0
+Version: 1.1.0
 Architecture: all
 Maintainer: Super Lobos Kart <253448021+galadss@users.noreply.github.com>
 Depends: python3, chromium | chromium-browser | google-chrome-stable | microsoft-edge-stable
@@ -100,6 +94,6 @@ def android(tmp):
     run(sdk/'aapt.exe','dump','badging',apk)
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(dir=cache) as work:
-        linux();windows(Path(work));android(Path(work))
-    files=[out/p for p in ['Super-Lobos-Kart-Setup.exe','super-lobos-kart.deb','Super-Lobos-Kart.apk']]
+        linux();windows();android(Path(work))
+    files=[out/p for p in ['Super-Lobos-Kart-Setup.exe','super-lobos-kart.deb','Super-Lobos-Kart.apk','Super-Lobos-Kart-Setup.exe.blockmap','latest.yml']]
     (out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in files),encoding='ascii')

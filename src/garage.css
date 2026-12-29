@@ -1,0 +1,77 @@
+.garage{position:absolute;inset:max(12px,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(3vw,env(safe-area-inset-left));pointer-events:auto;display:grid;grid-template-columns:1.13fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(9px,2vh,23px);font:700 clamp(11px,1.5vh,17px) Nunito,Arial,sans-serif;color:#ecf6ff;isolation:isolate}
+.garage button{color:inherit;font:inherit;cursor:pointer;background:#0c253d;border:1px solid #224965;transition:background .13s,border-color .13s;border-radius:6px;min-width:0;padding:7px;touch-action:manipulation}
+.garage button:hover,.garage button:focus-visible,.garage button[aria-pressed=true]{border-color:#54eaff;background:linear-gradient(120deg,#0e526c,#103452);outline:none}
+.garage button[aria-pressed=true]{box-shadow:inset 3px 0 #4eeaff}
+.garage header{grid-column:1/-1;display:flex;gap:2vw;align-items:center;border-bottom:1px solid #214761;padding:0 60px 1.4vh 0}
+.garage h1{font:italic 900 clamp(25px,5.5vh,55px)/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:.03em;text-transform:uppercase;margin:3px 0}
+.garage h1 i{color:var(--pilot)}
+.garage small{display:block;color:#abd2e7;font-size:.86em}
+.garage header>div>small:first-child,.kit-skill b{font-weight:900;letter-spacing:.12em;color:#6af0ff}
+.garage header>button{padding:9px 19px}
+.kit-skill{margin-left:auto;line-height:1.5;text-align:right}
+.kit-preview{position:relative;cursor:grab;touch-action:none;overflow:hidden;border-radius:10px;box-shadow:0 0 0 200vmax #041321,inset 0 0 50px #00101c80;z-index:-1;background:radial-gradient(ellipse,transparent 62%,#05182a88)}
+.kit-preview:active{cursor:grabbing}
+.kit-preview span,.kit-preview small{position:absolute;left:15px;padding:4px 9px;border-left:3px solid var(--pilot);background:#021024b5}
+.kit-preview span{top:15px;text-transform:uppercase;font:italic 900 20px 'Barlow Condensed',sans-serif}
+.kit-preview small{bottom:15px}
+.kit-metrics{display:grid;grid-template-columns:1fr 1fr;gap:1.5vh 2vw;padding:1vh 1.5vw 1.5vh}
+.kit-metrics>div{display:grid;grid-template-columns:1fr auto;gap:4px}
+.kit-metrics strong{color:#9ceeff}
+.kit-metrics em{grid-column:1/-1;height:6px;background:linear-gradient(90deg,#33c4f1 var(--base),#8afcdf var(--base),#8afcdf var(--amount),#143651 var(--amount));border-radius:4px}
+.garage aside{grid-column:2;grid-row:2/4;display:grid;grid-template-rows:auto 1fr auto;gap:1.5vh;min-height:0}
+.garage nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.garage svg{stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2;fill:none;display:block;width:clamp(19px,4.7vh,43px);margin:0 auto 5px;color:#83e9ff}
+.garage nav b{font:800 clamp(11px,1.22vw,18px) 'Barlow Condensed',sans-serif}
+.kit-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:clamp(4px,1vh,11px)}
+.kit-list button{display:flex;align-items:center;gap:clamp(6px,1vw,16px);text-align:left;padding:0 clamp(6px,1vw,17px)}
+.kit-list span{color:#83adc6;font:italic 900 clamp(18px,3.8vh,43px) 'Barlow Condensed',sans-serif}
+.kit-list [aria-pressed=true] span{color:#75f0ff}
+.kit-list b{font:900 clamp(14px,2.75vh,25px) 'Barlow Condensed',sans-serif}
+.garage footer{display:flex;gap:1vw}
+.garage footer button{flex:1}
+.garage [data-shop=go]{background:linear-gradient(105deg,#3ee4ff,#abfffc);color:#021829;flex:2;text-transform:uppercase;font:italic 900 clamp(18px,3vh,31px) 'Barlow Condensed',sans-serif}
+@media(max-height:510px) and (orientation:landscape){
+ .garage{inset:6px 10px;gap:6px;font-size:10px;grid-template-columns:1fr 1.15fr}
+ .garage h1{font-size:20px;margin:0}
+ .garage header{padding-bottom:4px}
+ .garage header>div>small:first-child,.garage nav small{display:none}
+ .garage nav button{padding:2px}
+ .garage svg{width:18px;margin-bottom:0}
+ .garage nav b{font-size:10px}
+ .garage footer button{padding:4px}
+ .kit-list b{font-size:13px}
+ .kit-list span{font-size:16px}
+ .kit-metrics{padding:1px 9px;gap:4px 14px}
+ .kit-metrics>div{gap:2px}
+ .kit-metrics em{height:3px}
+ .kit-preview span{font-size:14px;top:5px;left:4px}
+ .kit-preview small{bottom:5px;left:4px}
+ .kit-skill{max-width:48%}
+}
+@media(orientation:portrait){
+ .garage{inset:8px 12px;grid-template-columns:1fr;grid-template-rows:auto minmax(120px,1fr) auto 49%;gap:6px;font-size:11px}
+ .garage header{padding:3px 42px 4px 0}
+ .garage header>div>small:first-child,.garage nav small{display:none}
+ .garage header button{padding:6px}
+ .garage h1{font-size:20px;white-space:nowrap}
+ .garage aside{grid-column:1;grid-row:4;gap:5px}
+ .garage nav button{padding:4px 0}
+ .garage svg{width:24px;margin-bottom:1px}
+ .kit-skill{font-size:9px;max-width:50%}
+ .kit-metrics{padding:2px 0;gap:4px 16px}
+ .kit-metrics>div{gap:1px}
+ .kit-metrics em{height:3px}
+ .kit-list{gap:4px}
+ .kit-list b{font-size:16px}
+ .kit-list span{font-size:20px}
+ .kit-preview span{font-size:14px;top:4px;left:4px}
+ .kit-preview small{bottom:4px;left:4px}
+}
+.flight-meter{position:absolute;bottom:calc(100% + 6px);left:0;width:100%;display:flex;align-items:center;gap:8px;padding:6px 9px;color:#defbff;background:#041b33dd;font:900 11px 'Barlow Condensed',sans-serif;letter-spacing:.05em}
+.flight-meter i{flex:1;display:block;height:5px;background:linear-gradient(90deg,#76ffd6 var(--energy),#284458 var(--energy))}
+.flight-meter.active{background:#06697d;color:white}
+.speed-cluster:has(.flight-meter){clip-path:none}
+@media(any-pointer:coarse){.flight-meter{padding:4px 6px;gap:4px;font-size:9px;bottom:100%}}
+
+body[data-view=garage] .fullscreen-toggle{right:3vw!important;top:2vh!important;left:auto!important}
+body[data-view=race] .fullscreen-toggle{right:calc(4vw + 54px)!important}

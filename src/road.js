@@ -9,9 +9,20 @@ export function clampLane(lane) {
   return Math.max(-LANE_LIMIT, Math.min(LANE_LIMIT, lane));
 }
 
-// +lane points left in the chase camera. The player starts near the middle.
+// The host deals the nine grid boxes once. Driver IDs never change.
+export function drawGrid(count,random=Math.random) {
+  const slots=Array.from({length:count},(_,i)=>i);
+  for(let i=count-1;i>0;i--){
+    const j=Math.floor(random()*(i+1));
+    [slots[i],slots[j]]=[slots[j],slots[i]];
+  }
+  return slots;
+}
+export function validGrid(slots,count){
+  return Array.isArray(slots)&&slots.length===count&&new Set(slots).size===count&&
+    slots.every(i=>Number.isInteger(i)&&i>=0&&i<count);
+}
 export function gridSlot(slot) {
-  const row = Math.floor(slot / LANE_CENTERS.length);
-  const column = [2, 1, 3, 0][slot % LANE_CENTERS.length];
-  return {lane: LANE_CENTERS[column], offset: -3.4 - row * 5};
+  const row=Math.floor(slot/2);
+  return {lane:slot%2===0?3.7:-3.7,offset:-4.5-row*9-(slot%2)*1.7};
 }

@@ -6,13 +6,14 @@ Jogo de corrida em Three.js com nove pilotos, oito Grand Prix e 32 circuitos fix
 
 ## Primeira corrida
 
-Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e selecione a pista e o piloto. O kart mantém o rumo ao soltar a direção. Freie antes das curvas. Para entrar em drift, vire e segure o pulo. Mantenha o esterço ao aterrissar e solte o pulo quando o medidor encher. Pular sem virar produz um salto mais alto.
+Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e selecione a pista e o piloto. Clique em **Personalizar** para montar seu kart. O kart mantém o rumo ao soltar a direção. Freie antes das curvas. Para entrar em drift, vire e segure o pulo. Mantenha o esterço ao aterrissar e solte o pulo quando o medidor encher. Pular sem virar produz um salto mais alto.
 
 | Ação | Teclado | Controle com mapeamento padrão |
 | --- | --- | --- |
 | Direção | A, D ou setas | Analógico esquerdo |
 | Acelerar e frear | W, S ou setas | Gatilhos direito e esquerdo |
 | Pulo e drift | Espaço | Botão inferior |
+| Voo | Espaço duas vezes | Botão inferior duas vezes |
 | Manobra no ar | F | Botão esquerdo |
 | Nitro | Shift | Botão de ombro direito |
 | Olhar para trás | C | Botão superior |
@@ -21,9 +22,19 @@ Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e 
 
 No celular use os comandos por toque, de preferência na horizontal. Toque nos espaços de item para ativar os poderes.
 
+## Oficina e voo
+
+Escolha rodas, carroceria, motor e turbina com asas. Há dez peças por categoria. Arraste a prévia para girar o kart. As setas horizontais mudam de categoria e as verticais trocam a peça. Confirme para salvar o conjunto deste piloto no aparelho. **Teste rápido** usa o último conjunto salvo.
+
+Para voar, pule de novo antes de aterrissar. Um terceiro toque fecha as asas. Com as peças iniciais o voo dura 3,2 segundos. A recarga começa depois de um segundo no chão e leva 11 segundos para encher a barra. Voando alto, você passa por cima de caixas e obstáculos. Ao entrar no loop as asas se recolhem.
+
+Experimente **Além do Céu → Voo da Matilha** para três loops. Use as faixas amarelas e turquesa e segure o acelerador para subir. Para explorar o fundo do mar e o túnel sob o lago, procure **Mar de Safira**. Em **Picos do Trovão → Alto da Tempestade** há uma sequência de descidas íngremes.
+
+As caixas levam 6,5 segundos para reaparecer. O número no local mostra o tempo restante. O primeiro kart que cruza a caixa com um espaço livre recebe o poder.
+
 ## Multiplayer
 
-Abra **Multiplayer → Criar sala**. Escolha o circuito, um piloto e o limite de 2 a 9 pilotos. Outra pessoa pode entrar na sala enquanto ela estiver aguardando ou assistir inclusive durante uma corrida. Cada piloto humano precisa escolher um personagem livre. A IA completa o grid. Quando o primeiro humano completa três voltas, a corrida termina.
+Abra **Multiplayer → Criar sala**. Escolha o circuito, um piloto e o limite de 2 a 9 pilotos. Outra pessoa pode entrar na sala enquanto ela estiver aguardando ou assistir inclusive durante uma corrida. Cada piloto humano precisa escolher um personagem livre. O anfitrião seleciona **Ir à oficina** depois que os pilotos entram. A largada espera todos confirmarem as peças. Espectadores não precisam confirmar. A IA completa o grid. As salas da versão 1.1 aparecem apenas para clientes com o mesmo protocolo. Quando o primeiro humano completa três voltas, a corrida termina.
 
 O anfitrião executa a simulação. Mantenha o jogo aberto em primeiro plano. Se o anfitrião sair, a sala encerra. Na lista, o ping mede a ida e volta entre o anfitrião e a central. Após entrar, o convidado mede a latência diretamente por WebRTC. Pode haver até oito espectadores em uma sala.
 
@@ -31,17 +42,23 @@ A central na Vercel guarda o diretório e a sinalização em um Blob privado. No
 
 ## Aplicativos
 
-- Windows x64 usa o Edge WebView2 Runtime. O instalador local cria atalhos no menu Iniciar e na área de trabalho. Não possui certificado de assinatura de editor.
+- [Windows x64](https://github.com/galadss/super-lobos-kart/releases/latest/download/Super-Lobos-Kart-Setup.exe) usa o Electron. O assistente inclui o jogo, o Chromium e o Node.js. Escolha a pasta e mantenha marcada a opção de executar ao concluir. O atalho abre o launcher. O pacote não tem certificado de assinatura de editor.
+- O launcher precisa de internet para validar a versão estável publicada no GitHub. Verifica ao abrir, ao receber foco, a cada 20 segundos e ao clicar em **Jogar**. Se a versão estiver atrasada, use **Atualizar** e conclua a instalação. Se a verificação falhar, use **Tentar de novo**. Uma corrida em andamento não é interrompida.
+- Quem instalou o antigo cliente WebView2 da versão 1.0 precisa executar uma vez o instalador Electron. A partir daí as atualizações ficam disponíveis no launcher.
 - Linux usa um pacote Debian para Debian ou Ubuntu com Python 3 e Chromium ou Google Chrome. O aplicativo abre um servidor HTTP restrito ao loopback na porta 57134.
 - Android 8 ou superior usa Android System WebView atualizado e OpenGL ES 3. O APK é assinado com uma chave própria do projeto.
 - Os três pacotes incluem os arquivos do jogo para o modo solo. O lobby precisa de internet.
 
 ## Desenvolvimento
 
-Use Node.js 22.12 ou mais recente e execute `npm ci`, depois `npm run dev`. Em Windows também é possível usar `Abrir Super Lobos Kart.cmd`. Por padrão o servidor Vite tem seu próprio diretório de salas em memória para teste local. Configure `VITE_LOBBY_URL` antes da compilação para apontar para outra central. Use `npm test` para verificar as pistas e a direção e `npm run build` para gerar a pasta dist.
+Use Node.js 22.12 ou mais recente e execute `npm ci`, depois `npm run dev`. Para desenvolvimento web em Windows, `Abrir Super Lobos Kart.cmd` inicia o Vite. Use o atalho instalado pelo assistente para abrir o launcher Electron. Por padrão o servidor Vite tem seu próprio diretório de salas em memória para teste local. Configure `VITE_LOBBY_URL` antes da compilação para apontar para outra central. Use `npm test` para verificar as pistas e a direção e `npm run build` para gerar a pasta dist.
 
 Na Vercel, vincule um armazenamento Blob privado ao projeto com a variável BLOB_READ_WRITE_TOKEN. A página usa /api/lobby por padrão. A variável opcional VITE_RTC_ICE_SERVERS aceita uma lista JSON de servidores ICE. Variáveis VITE são públicas. Não inclua credenciais privadas permanentes nelas. Use `node scripts/verify-lobby.mjs` com a variável do Blob definida para criar e fechar uma sala temporária de verificação.
 
-Para empacotar os clientes em Windows x64, defina `$env:VITE_LOBBY_URL = "https://super-lobos-kart.vercel.app"` no PowerShell, execute `npm run build` e depois `python packaging/build.py`. Use Python 3.11+, .NET Framework 4.8 e JDK 17 ou mais recente. O script baixa os componentes de compilação do Android SDK e WebView2 NuGet para packaging/.cache. Guarde com segurança os arquivos de assinatura Android da pasta .super-lobos-kart do usuário. Não os inclua no Git. Para uma atualização Android, preserve a chave e incremente o versionCode.
+Para empacotar os clientes em Windows x64, defina `$env:VITE_LOBBY_URL = "https://super-lobos-kart.vercel.app"` no PowerShell, execute `npm run build` e depois `python packaging/build.py`. Use Python 3.11+ e JDK 17 ou mais recente. O script executa o electron-builder com NSIS e baixa os componentes de compilação do Android SDK para packaging/.cache. Guarde com segurança os arquivos de assinatura Android da pasta .super-lobos-kart do usuário. Não os inclua no Git. Para uma atualização Android, preserve a chave e incremente o versionCode.
+
+## Publicar uma atualização de Windows
+
+Mantenha a versão numérica alinhada em `package.json` e em `packaging/electron/package.json` e atualize os respectivos arquivos de bloqueio. Depois de compilar, publique uma Release estável no GitHub com a tag `vX.Y.Z` e os arquivos `Super-Lobos-Kart-Setup.exe`, `Super-Lobos-Kart-Setup.exe.blockmap` e `latest.yml` de `packaging/out`. Prepare os arquivos antes de tornar a Release pública. O launcher consulta a versão marcada como mais recente, baixa o instalador daquela tag e verifica o SHA-512 do manifesto. Commits e pré-lançamentos ficam fora do canal estável.
 
 [Dados e regras dos circuitos](GRAND-PRIX.md)

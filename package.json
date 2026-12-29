@@ -1,12 +1,12 @@
 {
   "name": "super-lobos-kart",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node scripts/check-game.mjs"
+    "test": "node scripts/check-game.mjs && node scripts/check-expansion.mjs && node scripts/check-launcher.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.1",

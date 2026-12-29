@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src slk:; font-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Super Lobos Kart</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+ <div class="brand"><span><img src="slk://app/images/lobos-brancos-poster.png" alt=""></span>LOBOS BRANCOS</div>
+ <div class="window"><button aria-label="Minimizar" data-act="minimize">−</button><button aria-label="Fechar" data-act="close">×</button></div>
+</header>
+<main>
+ <h1><span>SUPER</span>LOBOS <em>KART</em></h1>
+ <section role="status" aria-live="polite">
+  <h2>Verificando versão…</h2>
+  <p>Consultando a última versão no GitHub.</p>
+ </section>
+ <progress max="100" aria-label="Atualização"></progress>
+ <div class="actions"><button id="launch" disabled>JOGAR</button><button id="update" hidden>ATUALIZAR</button></div>
+</main>
+<footer><span id="version">Versão instalada</span><button data-act="check">↻　Verificar atualizações</button></footer>
+<script src="ui.js"></script>
+</body>
+</html>

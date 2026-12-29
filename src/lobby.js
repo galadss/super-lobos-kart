@@ -1,8 +1,10 @@
+import {drawGrid,validGrid} from './road.js';
+import {validKit} from './parts.js';
 import {CIRCUITS,GRAND_PRIX} from './circuits.js';
 import {playerName,cleanName} from './player-ui.js';
 import './lobby.css';
 
-const endpoint=(import.meta.env.VITE_LOBBY_URL||'').replace(/\/$/,'')+'/api/lobby';
+const endpoint=(import.meta.env.VITE_LOBBY_URL||'').replace(/\/$/,'')+'/api/lobby?protocol=2';
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const esc=s=>cleanName(s)||'Piloto';
 const iceServers=import.meta.env.VITE_RTC_ICE_SERVERS?JSON.parse(import.meta.env.VITE_RTC_ICE_SERVERS):[{urls:'stun:stun.l.google.com:19302'}];
@@ -20,10 +22,11 @@ async function localSDP(pc,description){
   }
   return pc.localDescription.sdp;
 }
-export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}){
+export function createLobby({ui,drivers,onBack,onGarage,onStart,onInput,onSnapshot,onEnd}){
   let mode='',room=null,host=false,slot=null,token='',started=false,players=[],ping=null;
   let rooms=[],centralMs=null,timer=0,epoch=0,focusing=0,seedTrack=0;
-  let joiningPc=null;
+  let joiningPc=null,preparing=false,grid=null;
+  const builds=new Map();
   const peers=new Map(),drop=new Set();
   const btn=(id,title,primary=false)=>'<button data-net="'+id+'" class="'+(primary?'accent':'')+'">'+title+'</button>';
   const pilotSelect=(used=[])=>'<label>Piloto<select id="net-pilot">'+drivers.map((d,i)=>used.includes(i)?'':'<option value="'+i+'">'+d.name+'</option>').join('')+'</select></label>';
@@ -40,19 +43,37 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
   function sendAll(type,body){peers.forEach(p=>send(p,type,body))}
   function activePlayers(){
     players=[{slot,name:playerName()},...[...peers.values()].filter(p=>p.ready&&p.slot!==null).map(p=>({slot:p.slot,name:p.name}))];
+    for(const p of players)p.kit=builds.get(p.slot);
     sendAll('roster',players);
+    if(preparing&&!started&&players.every(p=>p.kit)){
+      grid=drawGrid(drivers.length);
+      sendAll('go',{players,grid});
+      enter();
+    }
+  }
+  function prepare(){
+    preparing=true;
+    if(slot===null){waitScreen();return}
+    mode='garage';
+    onGarage(slot,kit=>{
+      waitScreen();
+      if(host){
+        builds.set(slot,validKit(kit));activePlayers();status();
+      }else send(peers.get('host'),'kit',validKit(kit));
+    });
   }
   function status(){
     if(mode!=='wait'||!room)return;
     const list=ui.querySelector('#roster');
     if(!list)return;
-    list.innerHTML=players.map(p=>'<div class="net-player"><img alt="" src="/images/portrait-'+p.slot+'.webp"><b>'+esc(p.name)+'</b><small>'+drivers[p.slot].name+(p.slot===room.hostSlot?' • HOST':'')+'</small></div>').join('');
+    list.innerHTML=players.map(p=>'<div class="net-player"><img alt="" src="/images/portrait-'+p.slot+'.webp"><b>'+esc(p.name)+'</b><small>'+drivers[p.slot].name+(p.slot===room.hostSlot?' • HOST':'')+(preparing?(p.kit?' • PRONTO':' • OFICINA'):'')+'</small></div>').join('');
+    if(preparing)notice(players.filter(p=>p.kit).length+' / '+players.length+' prontos. A largada começa quando todos confirmarem.');
     const latency=host?centralMs:ping;
     ui.querySelector('#vacancy').textContent=players.length+' / '+room.capacity+' pilotos • '+(latency==null?'Medindo ping':Math.round(latency)+' ms até '+(host?'a central':'o anfitrião'));
   }
   function waitScreen(){
     mode='wait';
-    panel(CIRCUITS[room.trackIndex].name,'<p id="vacancy"></p><div id="roster"></div>'+(host?btn('start','Iniciar corrida',true):'<p>'+(slot===null?'Espectador':'Piloto')+' • Aguardando a largada.</p>'));
+    panel(CIRCUITS[room.trackIndex].name,'<p id="vacancy"></p><div id="roster"></div>'+(host&&!preparing?btn('start','Ir à oficina',true):'<p>'+(slot===null?'Espectador':'Piloto')+' • Aguardando a largada.</p>'));
     status();
   }
   const info=()=>({trackIndex:room.trackIndex,players,slot,host});
@@ -61,7 +82,7 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
     started=true;mode='race';onStart(info());
   }
   function lost(message){
-    const wasPlaying=started;
+    const wasPlaying=started||preparing;
     leave();
     if(wasPlaying)onEnd(message);
     else {open();notice(message)}
@@ -74,7 +95,8 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
       p.ready=true;
       if(host){
         activePlayers();status();
-        if(started)send(p,'go',players);
+        if(started)send(p,'go',{players,grid});
+        else if(preparing)send(p,'garage',players);
       }else{
         waitScreen();send(p,'ping',performance.now());
       }
@@ -85,13 +107,21 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
         const [type,value]=JSON.parse(data);
         if(host){
           if(type==='ping')send(p,'pong',value);
+          if(type==='kit'&&preparing&&!started&&p.slot!==null&&!builds.has(p.slot)){
+            builds.set(p.slot,validKit(value));activePlayers();status();
+          }
           if(started&&type==='input'&&p.slot!==null&&value)onInput(p.slot,value);
           return;
         }
         if(type==='pong'){ping=performance.now()-value;status()}
-        if(type==='go'||type==='roster'){
-          players=value.filter(v=>Number.isInteger(v.slot)&&drivers[v.slot]).map(v=>({slot:v.slot,name:esc(v.name)}));
+        if(type==='go'||type==='roster'||type==='garage'){
+          if(type==='go'){
+            if(!validGrid(value.grid,drivers.length))return lost('Grid inválido. Atualize o jogo.');
+            grid=value.grid;
+          }
+          players=(type==='go'?value.players:value).filter(v=>Number.isInteger(v.slot)&&drivers[v.slot]).map(v=>({slot:v.slot,name:esc(v.name),kit:v.kit?validKit(v.kit):undefined}));
           status();
+          if(type==='garage'&&!preparing&&!started)prepare();
           if(type==='go')enter();
         }
         if(type==='state'&&started)onSnapshot(value);
@@ -101,7 +131,7 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
     const close=()=>{
       if(version!==epoch || !peers.has(p.id))return;
       peers.delete(p.id);p.pc.close();
-      if(host){drop.add(p.id);activePlayers();status()}
+      if(host){drop.add(p.id);builds.delete(p.slot);activePlayers();status()}
       else lost('Conexão P2P perdida. Tente novamente.');
     };
     channel.onclose=close;
@@ -130,7 +160,7 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
     room=data.room;centralMs=performance.now()-before;
     for(const id of drop)if(!data.peers.some(p=>p.id===id))drop.delete(id);
     for(const p of data.peers)if(p.offer)reply(p,ver);
-    for(const [id,p] of peers)if(!data.peers.some(x=>x.id===id)){peers.delete(id);p.pc.close()}
+    for(const [id,p] of peers)if(!data.peers.some(x=>x.id===id)){peers.delete(id);p.pc.close();if(p.ready){builds.delete(p.slot);activePlayers();status()}}
     status();
   }
   function refreshList(){
@@ -204,7 +234,7 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
       if(key==='start'){
         ui.querySelector('[data-net=start]').disabled=true;
         await sync(true);
-        if(ver===epoch){activePlayers();sendAll('go',players);enter()}
+        if(ver===epoch){activePlayers();sendAll('garage',players);prepare()}
         return;
       }
       const [action,id]=key.split('-');
@@ -229,7 +259,7 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
     tick();
   }
   function leave(){
-    epoch++;clearTimeout(timer);
+    epoch++;clearTimeout(timer);builds.clear();preparing=false;grid=null;
     if(room&&token)exchange({...auth(),action:'leave'},true).catch(()=>{});
     if(host)sendAll('close',null);
     for(const p of peers.values())p.pc.close();
@@ -240,7 +270,7 @@ export function createLobby({ui,drivers,onBack,onStart,onInput,onSnapshot,onEnd}
     if(mode==='list'){leave();onBack()}else open();
   }
   const controls=()=>[...ui.querySelectorAll('.net-panel button:not(:disabled),.net-panel select')];
-  return {open,leave,back,get active(){return started},get host(){return host},get slot(){return slot},get players(){return players},get ping(){return ping},
+  return {open,leave,back,get grid(){return grid},get active(){return started},get host(){return host},get slot(){return slot},get players(){return players},get ping(){return ping},
     navigate(dx,dy){
       const a=controls(),cur=a[focusing];
       if(dx&&cur?.tagName==='SELECT'){cur.selectedIndex=(cur.selectedIndex+dx+cur.length)%cur.length;return}

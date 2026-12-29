@@ -32,14 +32,15 @@ function transact(directory, request) {
   const result = (body,write=true) => ({body,write});
   const {action,id,token,slot} = request;
 
-  if (action === 'list') return result({rooms:rooms.map(summary)},false);
+  const protocol=request.protocol===2?2:1;
+  if (action === 'list') return result({rooms:rooms.filter(r=>(r.protocol||1)===protocol).map(summary)},false);
   if (action === 'create') {
     const {capacity,trackIndex} = request;
     if (rooms.length >= 64) fail(429,'Central lotada. Tente novamente em instantes.');
     if (!validSlot(slot) || !Number.isInteger(trackIndex) || trackIndex<0 || trackIndex>=32 ||
         !Number.isInteger(capacity) || capacity<2 || capacity>9) fail(400,'Configuração de sala inválida.');
     const token = secret();
-    const room = {
+    const room = {protocol,
       id:randomBytes(8).toString('hex'), owner:digest(token), hostSlot:slot,
       capacity, trackIndex, hostName:displayName(request.name), pingMs:ping(request.pingMs), started:false, peers:[],
       expires:now + ROOM_MS
@@ -51,6 +52,7 @@ function transact(directory, request) {
   const room = rooms.find(r=>r.id === id);
   if (!room) fail(404,'A sala foi encerrada ou expirou.');
   if (action === 'join') {
+    if ((room.protocol||1)!==protocol) fail(409,'A versão da sala é diferente. Atualize o jogo.');
     const {slots,watchers} = summary(room);
     if (slot === null) {
       if (watchers >= 8) fail(409,'Todas as vagas de espectador foram ocupadas.');
@@ -180,7 +182,7 @@ export function lobbyHandler({local=false}={}) {
     const origin = req.headers.origin;
     if (origin) {
       const extra = (process.env.LOBBY_ORIGINS || '').split(',').map(s=>s.trim());
-      const native = /^(capacitor|ionic|tauri|https?):\/\/(localhost|127\.0\.0\.1|lobos-kart\.invalid|tauri\.localhost|appassets\.androidplatform\.net)(:\d+)?$/.test(origin);
+      const native = origin==='slk://app' || /^(capacitor|ionic|tauri|https?):\/\/(localhost|127\.0\.0\.1|lobos-kart\.invalid|tauri\.localhost|appassets\.androidplatform\.net)(:\d+)?$/.test(origin);
       if (!native && !extra.includes(origin) && origin !== 'https://' + req.headers.host &&
           !(local && origin === 'http://' + req.headers.host)) return send(403,{error:'Origem não permitida.'});
       res.setHeader('Access-Control-Allow-Origin',origin);
@@ -191,6 +193,7 @@ export function lobbyHandler({local=false}={}) {
     if (!['GET','POST'].includes(req.method)) return send(405,{error:'Método inválido.'});
     try {
       const request = req.method === 'GET' ? {action:'list'} : await payload(req);
+      request.protocol=new URL(req.url,'http://localhost').searchParams.get('protocol')==='2'?2:1;
       // Per-process burst guard for anonymous sessions. Room and vacancy
       // limits are enforced separately inside the shared transaction.
       if (request.action === 'create' || request.action === 'join') {

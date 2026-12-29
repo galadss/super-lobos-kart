@@ -1,3 +1,5 @@
+import {safePhases} from './coaster.js';
+import {buildEffects} from './world-effects.js';
 import * as THREE from 'three';
 import {TAU,seededRandom} from './circuits.js';
 import {ROAD_HALF,LANE_CENTERS,KART_WIDTH,KART_LENGTH,gridSlot} from './road.js';
@@ -34,7 +36,8 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
     return {...p,shift,dx:Math.cos(p.yaw),dz:-Math.sin(p.yaw)};
   }
   function vertex(out,p,x,y) {
-    out.push(p.x+p.dx*x,p.y+p.bank*x+y,p.z+p.dz*x);
+    const angle=p.pitch||0,shift=y*Math.sin(angle);
+    out.push(p.x+p.dx*x+p.dz*shift,p.y+p.bank*x+y*Math.cos(angle),p.z+p.dz*x-p.dx*shift);
   }
   let a=section(0);
   for(let i=1;i<=count;i++){
@@ -91,7 +94,7 @@ function instanceBoxes(parent,items,mat) {
   const dummy=new THREE.Object3D();
   items.forEach(({p,size},i)=>{
     dummy.position.set(p.x,p.y,p.z);
-    dummy.rotation.set(-Math.atan(p.grade||0),p.yaw||0,Math.atan(p.bank||0),'YXZ');
+    dummy.rotation.set(-(p.pitch??Math.atan(p.grade||0)),p.yaw||0,Math.atan(p.bank||0),'YXZ');
     dummy.scale.set(...size);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
   });
   mesh.receiveShadow=true;parent.add(mesh);
@@ -101,7 +104,8 @@ function markings(parent,track,shortcut,{light,dark,edge}){
   const white=[],black=[],accent=[];
   const dividers=LANE_CENTERS.slice(1).map((lane,i)=>(LANE_CENTERS[i]+lane)/2);
   function add(list,p,y,size){
-    list.push({p:{...p,y:p.y+y},size});
+    const h=y*Math.sin(p.pitch||0);
+    list.push({p:{...p,y:p.y+y*Math.cos(p.pitch||0),x:p.x-h*Math.sin(p.yaw),z:p.z-h*Math.cos(p.yaw)},size});
   }
   for(let d=7;d<track.length-18;d+=9){
     const phase=track.phaseForUnits(d);
@@ -112,7 +116,7 @@ function markings(parent,track,shortcut,{light,dark,edge}){
     }
   }
 
-  // Each box matches a real kart slot, including the lone third-row entry.
+  // Each box matches a real kart slot, including the lone fifth-row entry.
   for(let slot=0;slot<9;slot++){
     const {lane,offset}=gridSlot(slot),front=offset+KART_LENGTH/2+.17;
     add(white,track.sample(track.phaseForUnits(front),lane),.05,[KART_WIDTH+.16,.018,.115]);
@@ -185,7 +189,7 @@ function terrain(parent,track,shortcut,theme) {
     const y=track.theme==='sky'?-72+hills*.45:surface
       ?Math.min(floor[i],pos.getY(i)-1.2+.5*Math.sin(x*.35+z*.15))
       :Math.min(floor[i],THREE.MathUtils.lerp(pos.getY(i),hills*(track.theme==='mountain'?2.3:1),blend));
-    pos.setY(i,y);
+    pos.setY(i,track.biome==='deep'?Math.min(-9,y-10):y);
     const ripple=Math.sin(x*.18+z*.67+Math.sin(z*.13));
     if(track.theme==='lava')color.set(ripple>.55?'#ffbb24':'#f02a04');
     else color.copy(low).lerp(high,surface?.45+.4*ripple:THREE.MathUtils.clamp((y+2)/22,0,.8));colors.push(color.r,color.g,color.b);
@@ -193,7 +197,7 @@ function terrain(parent,track,shortcut,theme) {
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,emissive:track.theme==='lava'?0xc42002:0}));
   mesh.material.userData.transient=true;
-  mesh.receiveShadow=true;parent.add(mesh);
+  mesh.receiveShadow=true;mesh.visible=track.biome!=='space';parent.add(mesh);
 
   // Use the actual terrain triangles to ground scenery, and reserve room
   // on both routes for the largest model footprint at this scale.
@@ -237,6 +241,7 @@ function decorate(parent,track,{height,clear},random) {
   for(let i=0;i<count;i++){
     const phase=(i+.35+random()*.3)/count*TAU,side=i%2?1:-1;
     const distance=side*(ROAD_HALF+6+random()*28),p=track.sample(phase,distance);
+    if(track.tubes.some(([a,b])=>phase>=a*TAU&&phase<=b*TAU))continue;
     const id=themeIndex*10+(i%10),scale=.75+random()*.7;
     const yaw=random()*TAU;
     if(clear(p,3.8*scale))add(id,p.x,height(p.x,p.z)-.08,p.z,yaw,scale);
@@ -244,6 +249,7 @@ function decorate(parent,track,{height,clear},random) {
   const natural=[1,11,21,31,41,51,67,71][themeIndex];
   for(let i=0;i<Math.floor(track.length/9);i++){
     const phase=random()*TAU,p=track.sample(phase,(random()<.5?-1:1)*(25+random()*40));
+    if(track.tubes.some(([a,b])=>phase>=a*TAU&&phase<=b*TAU))continue;
     const yaw=random()*TAU,scale=.8+random()*1.15;
     if(clear(p,3.8*scale))add(natural,p.x,height(p.x,p.z)-.15,p.z,yaw,scale);
   }
@@ -319,8 +325,8 @@ export function buildCircuitWorld(track,scene) {
   root.name=track.name;scene.add(root);
   const shortcut=makeShortcut(track),landscape=terrain(root,track,shortcut,theme);
   const paint={
-    road:material(theme.road,track.theme==="sea"?.21:0),edge:material(theme.edge,.18),
-    light:material('#e6f4ff'),dark:material(theme.dark)
+    road:material(theme.road,track.theme==='sea'?.21:track.loops.length?.27:0),edge:material(theme.edge,.18),
+    light:material('#e6f4ff',track.loops.length?.25:0),dark:material(theme.dark)
   };
   pavement(root,track,shortcut,paint);
   markings(root,track,shortcut,paint);
@@ -333,10 +339,10 @@ export function buildCircuitWorld(track,scene) {
   }
   // Keep the split and the merge clear. Each of the four lanes receives
   // one ramp and five obstacles, independently of their seeded order.
-  const phases=order.map((_,i)=>{
+  const phases=safePhases(track,order.map((_,i)=>{
     const u=(i+1+(random()-.5)*.3)/26*.85;
     return TAU*(u>.28?u+.13:u);
-  });
+  }));
   const dangerPaint=[],rampPaint=[];
   order.forEach((spec,i)=>{
     const group=spec.effect==='ramp'?ramps:obstacles;
@@ -353,7 +359,8 @@ export function buildCircuitWorld(track,scene) {
   instanceBoxes(root,rampPaint,material('#2affac',.85));
   // Stagger pairs across the width, halfway between successive obstacles.
   for(let i=0;i<8;i++){
-    const phase=(phases[i*3]+phases[i*3+1])/2;
+    const left=phases[i*3],right=phases[i*3+1];
+    const phase=Math.min((left+right)/2,left+track.phaseForUnits(38));
     for(let j=i%2;j<LANE_CENTERS.length;j+=2){
       const lane=LANE_CENTERS[j],p=track.sample(phase,lane);
       const group=new THREE.Group(),cube=new THREE.Mesh(new THREE.BoxGeometry(1.38,1.38,1.38),pickupPanel());
@@ -365,9 +372,12 @@ export function buildCircuitWorld(track,scene) {
       crates.push({group,phase,lane,baseY:p.y+1.45,active:true,respawn:0});
     }
   }
-  decorate(root,track,landscape,random);
-  if(track.theme!=='sky')mountainRanges(root,track,landscape,random);
-  return {root,ramps,obstacles,crates,shortcut};
+  if(!['space','deep'].includes(track.biome)){
+    decorate(root,track,landscape,random);
+    if(track.theme!=='sky')mountainRanges(root,track,landscape,random);
+  }
+  const update=buildEffects(root,track,landscape,random);
+  return {root,ramps,obstacles,crates,shortcut,update};
 }
 export function disposeCircuitWorld(root,scene) {
   if(!root)return;
@@ -375,7 +385,7 @@ export function disposeCircuitWorld(root,scene) {
   // Shared model buffers and materials remain cached for subsequent races.
   root.traverse(o=>{
     if(o.isInstancedMesh)o.dispose();
-    if(o.isMesh&&!o.userData.sharedTrackGeometry){
+    if((o.isMesh||o.isPoints)&&!o.userData.sharedTrackGeometry){
       o.geometry.dispose();
       if(o.material.userData.transient)o.material.dispose();
     }

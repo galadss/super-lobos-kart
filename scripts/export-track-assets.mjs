@@ -25,6 +25,7 @@ const circuits=CIRCUITS.map((_,i)=>{
   const track=createCircuit(i);
   return {name:track.name,grandPrix:track.gpIndex+1,round:track.round+1,seed:track.seed,
     metersPerCentimeter:METERS_PER_CM,metersPerWorldUnit:METERS_PER_UNIT,
+    biome:track.biome,loops:track.loops.length,glassTunnels:track.tubes.length,
     technical:track.technical,obtuse:track.obtuse,lengthMeters:track.lengthMeters,polygonCentimeters:track.polygon,
     edgesCentimeters:track.polygon.map((p,j)=>Math.hypot(p[0]-track.polygon[(j+1)%track.polygon.length][0],p[1]-track.polygon[(j+1)%track.polygon.length][1]))};
 });

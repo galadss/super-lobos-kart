@@ -191,10 +191,10 @@ export function createPowerFX(scene) {
         pose.scale.setScalar(1 + .018 * Math.sin(time * (r.shield < .7 ? 29 : 6)));
         wolf(pose);
       }
-      if (!r.nitroActive && !(r.boostTime > 0)) continue;
+      if (!r.flying && !r.nitroActive && !(r.boostTime > 0)) continue;
       for (const side of [-1, 1]) {
         pose.quaternion.copy(r.group.quaternion);
-        pose.position.set(.57 * side, .48, -1.4).applyQuaternion(pose.quaternion).add(r.group.position);
+        pose.position.set(.65 * side, .55, -1.56).applyQuaternion(pose.quaternion).add(r.group.position);
         const flicker = Math.sin(time * 43 + side);
         pose.scale.set(.83, .83, .48 + Math.min(.56, r.speed * .05) + .12 * flicker);
         nitro(pose);
@@ -203,7 +203,7 @@ export function createPowerFX(scene) {
     for (const h of hazards) {
       const p = h.position;
       pose.position.copy(p);
-      pose.rotation.set(-Math.atan(p.grade), p.yaw, Math.atan(p.bank), 'YXZ');
+      pose.rotation.set(-(p.pitch ?? Math.atan(p.grade)), p.yaw, Math.atan(p.bank), 'YXZ');
       pose.rotateY(time * 1.8);
       pose.scale.setScalar(h.life < 1 ? .91 + .09 * Math.sin(time * 24) : 1);
       peel(pose);

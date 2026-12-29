@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import {Group} from 'three';
+import {drivers} from '../src/drivers.js';
+import {fitKit,deployWings} from '../src/kart-kit.js';
+import {tune,validKit,abilities,attributes,partNames} from '../src/parts.js';
+import {updateFlight} from '../src/flight.js';
+import {resolveCrates} from '../src/pickups.js';
+import {createCircuit,TAU} from '../src/circuits.js';
+import {safePhases} from '../src/coaster.js';
+import {packRace,readRace} from '../src/network.js';
+
+assert.equal(new Set(abilities.map(a=>a[0])).size,9);
+assert.deepEqual(validKit([15,'5',4,-2]),[0,0,4,0]);
+const kart=new Group();
+for(let k=0;k<4;k++){
+  const geometries=new Set(), stats=new Set();
+  assert.equal(partNames[k].length,10);
+  for(let i=0;i<10;i++){
+    const kit=validKit();kit[k]=i;
+    fitKit(kart,drivers[0].color,kit);
+    const geometry=kart.userData.sections[k].meshes.map(m=>m.geometry.attributes.position.array);
+    for(const vertices of geometry)assert(vertices.every(Number.isFinite));
+    geometries.add(geometry.map(g=>g.join(',')).join('|'));
+    const d=tune(drivers[0],0,kit);
+    stats.add(attributes.map(a=>d[a]).join(','));
+  }
+  assert.equal(geometries.size,10);assert.equal(stats.size,10);
+}
+assert.equal(kart.children.length,6);
+deployWings(kart,1);
+assert(kart.userData.wings.every(m=>m.scale.x>=1));
+
+const ale=tune(drivers[5],5,[0,0,0,9]);
+assert.equal(ale.air,5.3);
+const pilot={...ale,grounded:true,stamina:ale.air,airRest:0,airTime:0,jumpY:0};
+updateFlight(pilot,.01,true,false);
+assert(!pilot.flying);
+pilot.grounded=false;pilot.airTime=.3;
+updateFlight(pilot,.01,true,false);
+assert(pilot.flying);
+for(let j=0;j<531;j++)updateFlight(pilot,.01,false,false);
+assert.equal(pilot.stamina,0);assert(!pilot.flying);
+updateFlight(pilot,.01,true,false);assert(!pilot.flying);
+pilot.grounded=true;
+for(let j=0;j<95;j++)updateFlight(pilot,.01,false,false);
+assert.equal(pilot.stamina,0);
+for(let j=0;j<1110;j++)updateFlight(pilot,.01,false,false);
+assert.equal(pilot.stamina,ale.air);
+
+// Both cross on one frame. The later racer is considered first.
+const racer=(index,previousDistance)=>({index,ai:index===8,previousDistance,distance:1.02,
+  lane:0,items:[null,null],jumpY:0,nitro:20});
+const crate={phase:1,lane:0,active:true,respawn:0};
+const state={racers:[racer(0,.97),racer(8,.99)],crates:[crate]};
+const wins=[];
+const tick=dt=>resolveCrates(state,dt,r=>wins.push(r.index));
+tick(.03);assert.deepEqual(wins,[8]);assert.equal(state.racers[1].nitro,30);
+assert.equal(crate.active,false);
+state.racers[1].distance=.99;
+for(let j=0;j<64;j++)tick(.1);
+assert.equal(wins.length,1);
+tick(.1); // The crossing precedes respawn within this step.
+assert.equal(wins.length,1);assert(crate.active);
+tick(.1);assert.deepEqual(wins,[8,0]);
+state.racers[0].items=['Turbo','Banana'];
+tick(7);tick(.2);assert.equal(wins.length,2);
+state.racers[0].items=[null,null];
+state.racers[0].distance+=TAU;state.racers[0].previousDistance+=TAU;
+tick(.05);assert.equal(wins.length,3);
+
+const machine=()=>({crates:[{active:false,respawn:4.5}],racers:drivers.map((_,i)=>({
+  ...racer(i,.25),stamina:1.42,group:{},flying:i===4})),time:1,countdown:0,missiles:[],hazards:[]});
+const host=machine(),client=machine();
+client.crates[0].respawn=0;client.racers[4].flying=false;
+assert(readRace(client,JSON.parse(JSON.stringify(packRace(host,false)))));
+assert(client.racers[4].flying);assert.equal(client.racers[4].stamina,1.42);
+assert(!client.crates[0].active);assert.equal(client.crates[0].respawn,4.5);
+let loops=0;
+for(let i=0;i<32;i++){
+  const track=createCircuit(i);
+  for(const l of track.loops){
+    const top=track.sample((l.entry+l.exit)/2);
+    assert(Math.cos(top.pitch)<-.999);
+    assert(Math.abs(top.y-l.center.y-2*l.radius)<.001);
+    assert.equal(track.pads.filter(p=>p<l.entry&&l.entry-p<track.phaseForUnits(60)).length,2);
+    for(const t of [l.entry,l.exit]){
+      const a=track.sample(t-1e-6),b=track.sample(t+1e-6);
+      assert(Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y)<.01);
+    }
+    for(const p of safePhases(track,Array(24).fill(0)))assert(!track.sample(p).loop);
+    loops++;
+  }
+}
+assert.equal(loops,18);
+console.log('40 geometrias e atributos, 9 habilidades, coleta exclusiva, voo, sincronização e 18 loops OK.');
