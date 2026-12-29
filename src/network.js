@@ -1,0 +1,61 @@
+import {Vector3} from 'three';
+import {angleDelta} from './handling.js';
+const values=['distance','lane','jumpY','heading','speed','trickTimer','boostTime','shield','recovery','driftTime','slideYaw','spin','spinTime','score','nitro','finishTime','ejectionSpin'];
+const flags=['finished','drifting','shortcut','nitroActive','ejected','ai'];
+const items=['Turbo','Míssil','Banana','Lobinho'];
+const clamp=(n,lo,hi)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):0;
+const round=n=>Math.round(n*1e6)/1e6;
+export function netInput(i){
+  return {steer:clamp(i.steer,-1,1),accelerate:clamp(i.accelerate,0,1),brake:clamp(i.brake,0,1),
+    turbo:!!i.turbo,jump:!!i.jump,trick:!!i.trick};
+}
+export function packRace(S,done){
+  return {clock:S.time,count:S.countdown,done,message:S.racers.map(r=>r.noticeEnd>S.time?r.notice:''),
+    k:S.racers.map(r=>[values.map(v=>round(r[v]||0)),flags.map(f=>!!r[f]),r.items.map(item=>items.indexOf(item)),
+      r.ejected?[r.ejectionKartPosition.toArray(),r.ejectionDriverPosition.toArray()]:null]),
+    c:S.crates.map(c=>c.active),
+    h:S.hazards.map(h=>[h.distance,h.lane,h.life]),
+    m:S.missiles.map(m=>[m.position.toArray(),m.direction.toArray()])};
+}
+
+export function readRace(S,data,pointAt,fx){
+  if(!Array.isArray(data?.k)||data.k.length!==9||!Number.isFinite(data.clock)||!Number.isFinite(data.count))return false;
+  if(!data.k.every(row=>Array.isArray(row)&&Array.isArray(row[0])&&row[0].length===values.length&&row[0].every(Number.isFinite)&&Array.isArray(row[1])&&Array.isArray(row[2])))return false;
+  const previous=S.time;
+  S.time=data.clock;S.countdown=data.count;
+  const message=data.message?.[S.selected];
+  if(message&&typeof message==='string'){S.message=message.slice(0,96);S.messageTime=.18}
+  S.racers.forEach((r,i)=>{
+    const [v,f,inventory,flight]=data.k[i];
+    const oldEject=r.ejected, oldShield=r.shield,oldSpin=r.spinTime;
+    const from={distance:r.distance,lane:r.lane,heading:r.heading,jumpY:r.jumpY};
+    values.forEach((key,j)=>r[key]=v[j]);
+    flags.forEach((key,j)=>r[key]=!!f[j]);
+    r.items=[items[inventory[0]]||null,items[inventory[1]]||null];
+    if(flight&&r.ejected){
+      r.ejectionKartPosition.fromArray(flight[0]);
+      r.ejectionDriverPosition.fromArray(flight[1]);
+    }
+    if(r.ejected&&!oldEject)fx.burst(r.group.position,'impact',r);
+    if(r.shield>0&&!oldShield)fx.burst(r.group.position,'shield',r);
+    if(r.spinTime>0&&!oldSpin)fx.burst(r.group.position,'banana',r);
+    r.group.visible=!r.finished;
+    if(!data.done&&previous>0&&!r.ejected&&!oldEject&&Math.abs(r.distance-from.distance)<.1)
+      r.smooth={from,to:{distance:r.distance,lane:r.lane,heading:r.heading,jumpY:r.jumpY},t:0,duration:clamp(data.clock-previous,.025,.085)};
+    else r.smooth=null;
+  });
+  S.crates.forEach((c,i)=>c.active=c.group.visible=!!data.c?.[i]);
+  S.hazards=(data.h||[]).slice(0,64).map(([d,l,life])=>({position:pointAt(d,l),life}));
+  S.missiles=(data.m||[]).slice(0,24).map(([p,d])=>({position:new Vector3().fromArray(p),direction:new Vector3().fromArray(d)}));
+  return true;
+}
+export function interpolatePack(S,dt){
+  for(const r of S.racers){
+    if(!r.smooth)continue;
+    const s=r.smooth;
+    s.t=Math.min(1,s.t+dt/s.duration);
+    for(const key of ['lane','jumpY','distance'])r[key]=s.from[key]+(s.to[key]-s.from[key])*s.t;
+    r.heading=s.from.heading+angleDelta(s.to.heading,s.from.heading)*s.t;
+    if(s.t===1)r.smooth=null;
+  }
+}

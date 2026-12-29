@@ -1,0 +1,14 @@
+packaging/
+.git/
+.github/
+scripts/
+node_modules/
+dist/
+*.ps1
+*.cmd
+.env*
+*.md
+tests/
+*.key
+*.jks
+*.keystore

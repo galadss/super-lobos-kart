@@ -1,0 +1,16 @@
+.vercel
+.env*
+node_modules/
+dist/
+packaging/out/
+packaging/.cache/
+__pycache__/
+*.jks
+*.keystore
+*.pfx
+*.pem
+*.log
+*.local
+*.apk
+*.exe
+*.deb

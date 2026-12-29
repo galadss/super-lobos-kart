@@ -1,0 +1,22 @@
+body[data-view="lobby"] #ui{background:linear-gradient(#04162988,#041629bb),url('/images/lobos-brancos-background.png') center/cover}
+.net-panel{position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);width:min(790px,94vw);max-height:calc(100dvh - 60px);overflow:auto;pointer-events:auto;padding:clamp(15px,3.2vw,36px);font:700 15px Nunito,Arial,sans-serif}
+.net-panel h1{font:italic 900 clamp(32px,5vw,58px)/1 'Barlow Condensed',Impact,sans-serif;margin:8px 0 20px;text-transform:uppercase}
+.net-panel .net-head,.net-panel article{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.net-panel .net-head{color:#60eafa;font-size:11px;letter-spacing:1.4px}
+.net-panel .net-head button{border:none;background:none;white-space:nowrap}
+.net-panel p{margin:8px 0;color:#c8e3ee;font-size:13px}
+.net-panel .net-actions,.net-fields,#roster{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.net-panel button:focus-visible,.net-panel button:hover{outline:2px solid white}
+.net-panel button:disabled{opacity:.5}
+.net-panel .net-fields label{flex:1 0 120px}
+.net-panel .net-fields label:last-child{flex-basis:100%;min-width:0}
+.net-panel article{border-left:3px solid #33ccf0;background:#12345288;padding:14px;margin:10px 0}
+.net-panel small,#net-status{display:block;color:#99cedf;font-size:12px;margin:7px 0}
+.net-panel b{font:800 22px 'Barlow Condensed',sans-serif}
+.net-player{flex:1 1 110px;max-width:170px;background:#163956;text-align:center;padding:5px;overflow-wrap:anywhere}
+.net-player img{width:100%}
+.net-panel button{min-height:42px}
+.net-panel #net-list{min-height:100px;margin-top:18px}
+@media(max-width:640px){.net-panel article{align-items:start;flex-direction:column}.net-panel .net-actions button{font-size:13px;padding:8px}.net-panel .net-head{font-size:9px}.net-panel #net-list{margin-top:5px}}
+.online-info{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;padding:5px 13px;background:#03203dee;color:#92edff;font:800 13px 'Barlow Condensed',sans-serif;white-space:nowrap}
+@media(any-pointer:coarse){.online-info{bottom:auto;top:15%;font-size:10px}}

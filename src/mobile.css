@@ -1,0 +1,122 @@
+.home-header {flex-direction:row-reverse}
+.home-header .profile-badge{pointer-events:auto;cursor:pointer;min-width:0;color:#f4fbff;text-align:left;gap:10px}
+.home-header .profile-details{min-width:0;display:block}
+.profile-details b{display:block;max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-header .profile-details span{display:block;color:#74eaff;letter-spacing:1px;font:bold 11px Nunito,sans-serif;margin-top:6px}
+.profile-badge:hover,.profile-badge:focus-visible{background:#103857;border-color:#77edff}
+body[data-view=home] .fullscreen-toggle{right:auto;left:240px}
+.slk-editor,.net-panel{color:white;background:linear-gradient(155deg,#102e4b,#031124 72%);border:1px solid #38dcff;box-shadow:0 14px 65px #00132f99}
+.slk-editor{margin:auto;width:min(400px,93vw);padding:24px;pointer-events:auto}
+.slk-editor::backdrop{background:#020d1ecd;backdrop-filter:blur(5px)}
+.slk-editor h2{font:italic 900 34px 'Barlow Condensed',Impact,sans-serif;margin:8px 0 20px}
+.slk-editor input,.net-panel input,.net-panel select{display:block;color:white;background:#081a2e;border:1px solid #397899;padding:10px;font:600 16px Nunito,sans-serif;width:100%;margin:6px 0}
+.slk-editor small{color:#a8cee4}
+.slk-editor form>div:last-child{display:flex;gap:8px;justify-content:flex-end;margin-top:24px}
+.slk-editor button,.net-panel button{padding:10px 16px;border:1px solid #4393b4;color:white;background:#123a59;cursor:pointer;font:800 15px Nunito,sans-serif}
+.slk-editor button[type=submit],.net-panel button.accent{color:#041a31;background:#65edff}
+.touch-drive{display:none}
+.item-slot{pointer-events:auto;cursor:pointer}
+@media(max-width:950px),(max-height:600px){
+ body[data-view=home] .fullscreen-toggle{left:160px}
+ .home-header .profile-details b{max-width:140px}
+ .home-header .profile-details span{font-size:9px}
+ .panel.content-panel.championship-panel{top:52px;max-height:calc(100dvh - 56px);padding:12px 16px}
+ .championship-panel .panel-lede{display:none}
+ .championship-panel h1{font-size:clamp(22px,6dvh,38px);margin:4px 0 8px}
+ .championship-panel .gp-card{padding:clamp(3px,1dvh,9px) 8px}
+ .championship-panel .gp-copy small{font-size:8px}
+ .championship-panel .circuit-map{height:clamp(36px,13dvh,100px)}
+ .championship-panel .circuit-copy{padding:4px 8px}
+ .championship-panel .circuit-copy small{display:none}
+}
+@media(max-width:560px){
+ .home-header .home-icon:not([data-action=options]),.home-actions .action-divider{display:none}
+ body[data-view=home] .fullscreen-toggle{left:48px}
+ .home-header .profile-badge{max-width:60vw}
+ .championship-panel .gp-arrow{display:none}
+}
+@media(pointer:coarse),(any-pointer:coarse){
+ .race-interface{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ .touch-drive{display:flex;justify-content:space-between;align-items:flex-end;position:absolute;inset:auto max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));--key:clamp(46px,min(9vw,15vh),82px)}
+ .touch-drive section{display:grid;gap:6px;grid-template-columns:repeat(2,var(--key))}
+ .touch-drive section+section{grid-template-columns:repeat(3,var(--key))}
+ .touch-drive button{pointer-events:auto;touch-action:none;color:white;height:var(--key);border-radius:30%;font:900 clamp(11px,2.6vh,16px)/1 'Barlow Condensed',sans-serif;background:#04162bc9;border:1.5px solid #76deffab;text-shadow:0 1px 4px #000}
+ .touch-drive button.held{background:#2ce8ff;color:#02152a;box-shadow:0 0 20px #37e4ff;text-shadow:none}
+ .touch-drive [data-touch=KeyA],.touch-drive [data-touch=KeyD]{grid-row:2;font-size:22px}
+ .touch-drive [data-touch=KeyW]{background:#117463de;grid-column:3;border-color:#61ffd6;font-size:17px}
+ .touch-drive [data-touch=KeyS]{grid-column:2;color:#ffcec7;border-color:coral}
+ .touch-drive [data-touch=Space]{border-color:#ffdf60;color:#ffe692}
+ .race-interface .race-control-legend,.race-title{display:none}
+ .race-interface .item-cluster{left:max(9px,env(safe-area-inset-left));right:auto;bottom:auto;top:8px;gap:5px}
+ .race-interface .item-slot{width:clamp(43px,9vw,67px);min-height:45px;padding:3px}
+ .race-interface .item-slot b{font-size:21px}
+ .race-interface .item-slot span{font-size:8px}
+ .race-interface .item-slot small{display:none}
+ .race-interface .effect-time{top:calc(100% + 5px);bottom:auto;left:0;right:auto;font-size:11px}
+ .race-interface .speed-cluster{left:50%;bottom:max(6px,env(safe-area-inset-bottom));width:106px;transform:translateX(-50%);padding:6px 10px}
+ .race-interface .gear{display:none}
+ .race-interface .speed-number b{font-size:26px}
+ .race-interface .nitro-label{margin:2px 0 0}
+ .race-interface .nitro-track{height:4px}
+ .race-interface .race-readouts{position:absolute;top:0;left:50%;transform:translateX(-50%);padding:5px 8px;gap:6px}
+ .race-interface .race-pause{margin-left:auto}
+ .race-interface .race-toast{font-size:9px;padding:5px;white-space:nowrap}
+ body[data-view=race] .fullscreen-toggle{right:60px}
+}
+@media(any-pointer:coarse) and (max-width:520px){
+ .race-interface .speed-cluster{bottom:123px}
+ .race-interface .race-readouts{top:59px}
+ .race-interface .effect-time{top:96px}
+ .touch-drive{--key:clamp(44px,13vw,58px)}
+ .race-interface .race-toast{top:23%}
+}
+@media(max-height:490px){
+ .race-interface .start-count{font-size:36px}
+ .championship-panel .gp-grid,.championship-panel .circuit-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .championship-panel .gp-arrow,.championship-panel .gp-number{display:none}
+ .championship-panel .gp-card{min-height:55px}
+ .championship-panel .gp-copy b,.championship-panel .circuit-copy b{font-size:15px}
+ .championship-panel .circuit-copy span{font-size:8px}
+ .championship-panel .cup-start{min-height:35px;padding:6px}
+}
+
+@media(max-height:600px) and (min-width:561px){
+ .home-layout{top:68px;bottom:58px;padding:0 4vw;align-items:center}
+ .home-main{display:grid;grid-template-columns:36% 61%;align-items:center;width:100%;gap:3%;height:100%;max-width:950px}
+ .home-menu{grid-column:2;grid-row:1;width:100%;gap:5px}
+ .home-wordmark{grid-column:1;grid-row:1;flex-direction:column;align-items:center;gap:8px;justify-content:center}
+ .wordmark-wolf{width:clamp(54px,18vh,105px);height:clamp(54px,18vh,105px)}
+ .home-wordmark b,.home-wordmark strong{font-size:min(5vw,9vh)}
+ .home-main .menu-option{height:min(13vh,61px);min-height:36px;padding:2px 10px}
+ .home-main .menu-icon{font-size:21px}
+ .menu-copy b{font-size:16px}
+ .menu-copy small{font-size:10px}
+ .home-welcome,.home-screen .pack-card{display:none}
+ .home-footer{min-height:42px;height:12vh}
+ .home-footer .quick-launch{height:100%}
+}
+@media(any-pointer:coarse){
+ .touch-drive button{font-size:clamp(9px,2.4vw,13px);padding:0}
+ .touch-drive button[data-touch=KeyF]{font-size:clamp(9px,1.7vw,10px)}
+ .touch-drive button[data-touch=KeyW]{font-size:15px}
+ .footer-controls,.controller-status{display:none}
+ .home-footer .quick-launch{margin-inline:auto}
+ .home-header .profile-avatar{width:39px;height:39px}
+ .race-interface .race-pause{top:0}
+ .home-main .menu-option{touch-action:manipulation}
+}
+@media(max-height:410px) {
+ .touch-drive button[data-touch=KeyF]{font-size:9px}
+ .touch-drive button{font-size:11px}
+ .race-interface .speed-cluster{bottom:3px;padding:4px 8px;width:80px}
+ .race-interface .speed-number b{font-size:19px}
+ .race-interface .nitro-label{display:none}
+}
+
+.turn-guide{position:absolute;top:clamp(68px,12vh,132px);left:50%;transform:translateX(-50%);min-width:140px;text-align:center;padding:6px 14px;background:linear-gradient(90deg,#00283dcd,#05233bfa,#00283dcd);font:italic 900 clamp(12px,2.1vh,21px) 'Barlow Condensed',sans-serif;letter-spacing:1.4px;color:#94ffff;border-inline:2px solid #6afff4}
+.turn-guide i:not([hidden]){display:block;height:5px;margin:4px 0;background:linear-gradient(90deg,var(--tint,#63eaff) var(--charge),#254364 var(--charge))}
+.turn-guide [data-tier="2"]{--tint:#fff}
+.turn-guide [data-tier="3"]{--tint:#ffce4b}
+.turn-guide:not([hidden])~.race-toast{top:calc(clamp(68px,12vh,132px) + 46px)}
+@media(max-height:480px){.turn-guide{top:52px}.turn-guide:not([hidden])~.race-toast{top:91px}}
+@media(max-width:510px){.turn-guide{top:126px}.turn-guide:not([hidden])~.race-toast{top:166px}}

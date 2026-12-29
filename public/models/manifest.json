@@ -1,0 +1,830 @@
+{
+  "decoracoes": [
+    {
+      "id": 0,
+      "name": "Pinheiro nevado",
+      "kind": "pine",
+      "theme": 0,
+      "file": "decoracoes/01.glb"
+    },
+    {
+      "id": 1,
+      "name": "Bosque de pinheiros",
+      "kind": "grove",
+      "theme": 0,
+      "file": "decoracoes/02.glb"
+    },
+    {
+      "id": 2,
+      "name": "Agulhas de gelo",
+      "kind": "spire",
+      "theme": 0,
+      "file": "decoracoes/03.glb"
+    },
+    {
+      "id": 3,
+      "name": "Rocha glacial",
+      "kind": "boulder",
+      "theme": 0,
+      "file": "decoracoes/04.glb"
+    },
+    {
+      "id": 4,
+      "name": "Arquibancada polar",
+      "kind": "stands",
+      "theme": 0,
+      "file": "decoracoes/05.glb"
+    },
+    {
+      "id": 5,
+      "name": "Muro de pneus",
+      "kind": "tires",
+      "theme": 0,
+      "file": "decoracoes/06.glb"
+    },
+    {
+      "id": 6,
+      "name": "Torre de refletores",
+      "kind": "lights",
+      "theme": 0,
+      "file": "decoracoes/07.glb"
+    },
+    {
+      "id": 7,
+      "name": "Arco de largada",
+      "kind": "arch",
+      "theme": 0,
+      "file": "decoracoes/08.glb"
+    },
+    {
+      "id": 8,
+      "name": "Bandeiras da matilha",
+      "kind": "flags",
+      "theme": 0,
+      "file": "decoracoes/09.glb"
+    },
+    {
+      "id": 9,
+      "name": "Mirante de gelo",
+      "kind": "tower",
+      "theme": 0,
+      "file": "decoracoes/10.glb"
+    },
+    {
+      "id": 10,
+      "name": "Cedro alto",
+      "kind": "cedar",
+      "theme": 1,
+      "file": "decoracoes/11.glb"
+    },
+    {
+      "id": 11,
+      "name": "Bosque de samambaias",
+      "kind": "ferns",
+      "theme": 1,
+      "file": "decoracoes/12.glb"
+    },
+    {
+      "id": 12,
+      "name": "Tronco caído",
+      "kind": "log",
+      "theme": 1,
+      "file": "decoracoes/13.glb"
+    },
+    {
+      "id": 13,
+      "name": "Pedras com musgo",
+      "kind": "mossrock",
+      "theme": 1,
+      "file": "decoracoes/14.glb"
+    },
+    {
+      "id": 14,
+      "name": "Arquibancada de madeira",
+      "kind": "standsWood",
+      "theme": 1,
+      "file": "decoracoes/15.glb"
+    },
+    {
+      "id": 15,
+      "name": "Cerca de toras",
+      "kind": "fence",
+      "theme": 1,
+      "file": "decoracoes/16.glb"
+    },
+    {
+      "id": 16,
+      "name": "Lanterna suspensa",
+      "kind": "lantern",
+      "theme": 1,
+      "file": "decoracoes/17.glb"
+    },
+    {
+      "id": 17,
+      "name": "Portal de raízes",
+      "kind": "roots",
+      "theme": 1,
+      "file": "decoracoes/18.glb"
+    },
+    {
+      "id": 18,
+      "name": "Totem da floresta",
+      "kind": "totem",
+      "theme": 1,
+      "file": "decoracoes/19.glb"
+    },
+    {
+      "id": 19,
+      "name": "Casa na árvore",
+      "kind": "treehouse",
+      "theme": 1,
+      "file": "decoracoes/20.glb"
+    },
+    {
+      "id": 20,
+      "name": "Cristais de obsidiana",
+      "kind": "obsidian",
+      "theme": 2,
+      "file": "decoracoes/21.glb"
+    },
+    {
+      "id": 21,
+      "name": "Chaminé de lava",
+      "kind": "vent",
+      "theme": 2,
+      "file": "decoracoes/22.glb"
+    },
+    {
+      "id": 22,
+      "name": "Pedreira vulcânica",
+      "kind": "slag",
+      "theme": 2,
+      "file": "decoracoes/23.glb"
+    },
+    {
+      "id": 23,
+      "name": "Colunas de basalto",
+      "kind": "basalt",
+      "theme": 2,
+      "file": "decoracoes/24.glb"
+    },
+    {
+      "id": 24,
+      "name": "Tribuna da forja",
+      "kind": "standsMetal",
+      "theme": 2,
+      "file": "decoracoes/25.glb"
+    },
+    {
+      "id": 25,
+      "name": "Barreira industrial",
+      "kind": "steelwall",
+      "theme": 2,
+      "file": "decoracoes/26.glb"
+    },
+    {
+      "id": 26,
+      "name": "Farol térmico",
+      "kind": "beacon",
+      "theme": 2,
+      "file": "decoracoes/27.glb"
+    },
+    {
+      "id": 27,
+      "name": "Portão da forja",
+      "kind": "forgegate",
+      "theme": 2,
+      "file": "decoracoes/28.glb"
+    },
+    {
+      "id": 28,
+      "name": "Tubulação de pressão",
+      "kind": "pipes",
+      "theme": 2,
+      "file": "decoracoes/29.glb"
+    },
+    {
+      "id": 29,
+      "name": "Torre de resfriamento",
+      "kind": "cooling",
+      "theme": 2,
+      "file": "decoracoes/30.glb"
+    },
+    {
+      "id": 30,
+      "name": "Cacto alto",
+      "kind": "cactus",
+      "theme": 3,
+      "file": "decoracoes/31.glb"
+    },
+    {
+      "id": 31,
+      "name": "Grupo de cactos",
+      "kind": "cacti",
+      "theme": 3,
+      "file": "decoracoes/32.glb"
+    },
+    {
+      "id": 32,
+      "name": "Arco de arenito",
+      "kind": "sandarch",
+      "theme": 3,
+      "file": "decoracoes/33.glb"
+    },
+    {
+      "id": 33,
+      "name": "Pedregulho dourado",
+      "kind": "sandrock",
+      "theme": 3,
+      "file": "decoracoes/34.glb"
+    },
+    {
+      "id": 34,
+      "name": "Arquibancada solar",
+      "kind": "standsSun",
+      "theme": 3,
+      "file": "decoracoes/35.glb"
+    },
+    {
+      "id": 35,
+      "name": "Muro de adobe",
+      "kind": "adobe",
+      "theme": 3,
+      "file": "decoracoes/36.glb"
+    },
+    {
+      "id": 36,
+      "name": "Refletor solar",
+      "kind": "solar",
+      "theme": 3,
+      "file": "decoracoes/37.glb"
+    },
+    {
+      "id": 37,
+      "name": "Portal do deserto",
+      "kind": "sunport",
+      "theme": 3,
+      "file": "decoracoes/38.glb"
+    },
+    {
+      "id": 38,
+      "name": "Moinho de vento",
+      "kind": "mill",
+      "theme": 3,
+      "file": "decoracoes/39.glb"
+    },
+    {
+      "id": 39,
+      "name": "Torre de vigia",
+      "kind": "watch",
+      "theme": 3,
+      "file": "decoracoes/40.glb"
+    },
+    {
+      "id": 40,
+      "name": "Balão de corrida",
+      "kind": "balloon",
+      "theme": 4,
+      "file": "decoracoes/41.glb"
+    },
+    {
+      "id": 41,
+      "name": "Nuvem",
+      "kind": "cloud",
+      "theme": 4,
+      "file": "decoracoes/42.glb"
+    },
+    {
+      "id": 42,
+      "name": "Ilha celeste",
+      "kind": "isle",
+      "theme": 4,
+      "file": "decoracoes/43.glb"
+    },
+    {
+      "id": 43,
+      "name": "Anel dourado",
+      "kind": "halo",
+      "theme": 4,
+      "file": "decoracoes/44.glb"
+    },
+    {
+      "id": 44,
+      "name": "Torre orbital",
+      "kind": "orb",
+      "theme": 4,
+      "file": "decoracoes/45.glb"
+    },
+    {
+      "id": 45,
+      "name": "Dirigível",
+      "kind": "blimp",
+      "theme": 4,
+      "file": "decoracoes/46.glb"
+    },
+    {
+      "id": 46,
+      "name": "Arco de luz",
+      "kind": "lux",
+      "theme": 4,
+      "file": "decoracoes/47.glb"
+    },
+    {
+      "id": 47,
+      "name": "Foguete",
+      "kind": "rocket",
+      "theme": 4,
+      "file": "decoracoes/48.glb"
+    },
+    {
+      "id": 48,
+      "name": "Hélice",
+      "kind": "fan",
+      "theme": 4,
+      "file": "decoracoes/49.glb"
+    },
+    {
+      "id": 49,
+      "name": "Lua",
+      "kind": "moon",
+      "theme": 4,
+      "file": "decoracoes/50.glb"
+    },
+    {
+      "id": 50,
+      "name": "Farol",
+      "kind": "beaconSea",
+      "theme": 5,
+      "file": "decoracoes/51.glb"
+    },
+    {
+      "id": 51,
+      "name": "Veleiro",
+      "kind": "sail",
+      "theme": 5,
+      "file": "decoracoes/52.glb"
+    },
+    {
+      "id": 52,
+      "name": "Boia",
+      "kind": "buoy",
+      "theme": 5,
+      "file": "decoracoes/53.glb"
+    },
+    {
+      "id": 53,
+      "name": "Recife",
+      "kind": "reef",
+      "theme": 5,
+      "file": "decoracoes/54.glb"
+    },
+    {
+      "id": 54,
+      "name": "Palmeira",
+      "kind": "palm",
+      "theme": 5,
+      "file": "decoracoes/55.glb"
+    },
+    {
+      "id": 55,
+      "name": "Prancha",
+      "kind": "board",
+      "theme": 5,
+      "file": "decoracoes/56.glb"
+    },
+    {
+      "id": 56,
+      "name": "Porto",
+      "kind": "dock",
+      "theme": 5,
+      "file": "decoracoes/57.glb"
+    },
+    {
+      "id": 57,
+      "name": "Ostra",
+      "kind": "pearl",
+      "theme": 5,
+      "file": "decoracoes/58.glb"
+    },
+    {
+      "id": 58,
+      "name": "Nadadeira",
+      "kind": "fin",
+      "theme": 5,
+      "file": "decoracoes/59.glb"
+    },
+    {
+      "id": 59,
+      "name": "Balsa",
+      "kind": "raft",
+      "theme": 5,
+      "file": "decoracoes/60.glb"
+    },
+    {
+      "id": 60,
+      "name": "Celeiro",
+      "kind": "barn",
+      "theme": 6,
+      "file": "decoracoes/61.glb"
+    },
+    {
+      "id": 61,
+      "name": "Fardos",
+      "kind": "hay",
+      "theme": 6,
+      "file": "decoracoes/62.glb"
+    },
+    {
+      "id": 62,
+      "name": "Trator",
+      "kind": "tractor",
+      "theme": 6,
+      "file": "decoracoes/63.glb"
+    },
+    {
+      "id": 63,
+      "name": "Cerca do rancho",
+      "kind": "ranch",
+      "theme": 6,
+      "file": "decoracoes/64.glb"
+    },
+    {
+      "id": 64,
+      "name": "Caixa d’água",
+      "kind": "tank",
+      "theme": 6,
+      "file": "decoracoes/65.glb"
+    },
+    {
+      "id": 65,
+      "name": "Girassóis",
+      "kind": "flowers",
+      "theme": 6,
+      "file": "decoracoes/66.glb"
+    },
+    {
+      "id": 66,
+      "name": "Silo",
+      "kind": "silo",
+      "theme": 6,
+      "file": "decoracoes/67.glb"
+    },
+    {
+      "id": 67,
+      "name": "Carvalho",
+      "kind": "oak",
+      "theme": 6,
+      "file": "decoracoes/68.glb"
+    },
+    {
+      "id": 68,
+      "name": "Carroça",
+      "kind": "cart",
+      "theme": 6,
+      "file": "decoracoes/69.glb"
+    },
+    {
+      "id": 69,
+      "name": "Moinho de grãos",
+      "kind": "grain",
+      "theme": 6,
+      "file": "decoracoes/70.glb"
+    },
+    {
+      "id": 70,
+      "name": "Chalé",
+      "kind": "cabin",
+      "theme": 7,
+      "file": "decoracoes/71.glb"
+    },
+    {
+      "id": 71,
+      "name": "Pinheiro alpino",
+      "kind": "alpine",
+      "theme": 7,
+      "file": "decoracoes/72.glb"
+    },
+    {
+      "id": 72,
+      "name": "Gôndola",
+      "kind": "gondola",
+      "theme": 7,
+      "file": "decoracoes/73.glb"
+    },
+    {
+      "id": 73,
+      "name": "Poste de esqui",
+      "kind": "ski",
+      "theme": 7,
+      "file": "decoracoes/74.glb"
+    },
+    {
+      "id": 74,
+      "name": "Pico nevado",
+      "kind": "peak",
+      "theme": 7,
+      "file": "decoracoes/75.glb"
+    },
+    {
+      "id": 75,
+      "name": "Antena",
+      "kind": "radio",
+      "theme": 7,
+      "file": "decoracoes/76.glb"
+    },
+    {
+      "id": 76,
+      "name": "Pedra guia",
+      "kind": "cairn",
+      "theme": 7,
+      "file": "decoracoes/77.glb"
+    },
+    {
+      "id": 77,
+      "name": "Túnel de pedra",
+      "kind": "ruin",
+      "theme": 7,
+      "file": "decoracoes/78.glb"
+    },
+    {
+      "id": 78,
+      "name": "Barraca",
+      "kind": "tent",
+      "theme": 7,
+      "file": "decoracoes/79.glb"
+    },
+    {
+      "id": 79,
+      "name": "Placa alpina",
+      "kind": "sign",
+      "theme": 7,
+      "file": "decoracoes/80.glb"
+    }
+  ],
+  "obstaculos": [
+    {
+      "id": 0,
+      "name": "Rampa de gelo",
+      "kind": "ramp",
+      "variant": 0,
+      "effect": "ramp",
+      "width": 2.3,
+      "height": 1.1,
+      "theme": 0,
+      "file": "obstaculos/01.glb"
+    },
+    {
+      "id": 1,
+      "name": "Rampa estreita",
+      "kind": "ramp",
+      "variant": 1,
+      "effect": "ramp",
+      "width": 1.5,
+      "height": 1.4,
+      "theme": 0,
+      "file": "obstaculos/02.glb"
+    },
+    {
+      "id": 2,
+      "name": "Rampa com bordas",
+      "kind": "ramp",
+      "variant": 2,
+      "effect": "ramp",
+      "width": 2.2,
+      "height": 1.2,
+      "theme": 0,
+      "file": "obstaculos/03.glb"
+    },
+    {
+      "id": 3,
+      "name": "Salto de placas",
+      "kind": "ramp",
+      "variant": 3,
+      "effect": "ramp",
+      "width": 2,
+      "height": 1.3,
+      "theme": 0,
+      "file": "obstaculos/04.glb"
+    },
+    {
+      "id": 4,
+      "name": "Pedras soltas",
+      "kind": "rocks",
+      "variant": 0,
+      "effect": "hit",
+      "width": 1.7,
+      "height": 1,
+      "theme": 0,
+      "file": "obstaculos/05.glb"
+    },
+    {
+      "id": 5,
+      "name": "Bloco de cristal",
+      "kind": "crystal",
+      "variant": 0,
+      "effect": "hit",
+      "width": 1.6,
+      "height": 1.6,
+      "theme": 0,
+      "file": "obstaculos/06.glb"
+    },
+    {
+      "id": 6,
+      "name": "Barril único",
+      "kind": "barrels",
+      "variant": 0,
+      "effect": "hit",
+      "width": 1,
+      "height": 1.2,
+      "theme": 1,
+      "file": "obstaculos/07.glb"
+    },
+    {
+      "id": 7,
+      "name": "Três barris",
+      "kind": "barrels",
+      "variant": 1,
+      "effect": "hit",
+      "width": 2,
+      "height": 1.2,
+      "theme": 1,
+      "file": "obstaculos/08.glb"
+    },
+    {
+      "id": 8,
+      "name": "Pilha de pneus",
+      "kind": "tires",
+      "variant": 0,
+      "effect": "hit",
+      "width": 1.1,
+      "height": 1.2,
+      "theme": 1,
+      "file": "obstaculos/09.glb"
+    },
+    {
+      "id": 9,
+      "name": "Parede de pneus",
+      "kind": "tires",
+      "variant": 1,
+      "effect": "hit",
+      "width": 2.2,
+      "height": 1.2,
+      "theme": 1,
+      "file": "obstaculos/10.glb"
+    },
+    {
+      "id": 10,
+      "name": "Cones de sinalização",
+      "kind": "cones",
+      "variant": 0,
+      "effect": "slow",
+      "width": 1.7,
+      "height": 0.8,
+      "theme": 1,
+      "file": "obstaculos/11.glb"
+    },
+    {
+      "id": 11,
+      "name": "Zigue-zague de cones",
+      "kind": "cones",
+      "variant": 1,
+      "effect": "slow",
+      "width": 2,
+      "height": 0.8,
+      "theme": 1,
+      "file": "obstaculos/12.glb"
+    },
+    {
+      "id": 12,
+      "name": "Barreira baixa",
+      "kind": "barrier",
+      "variant": 0,
+      "effect": "hit",
+      "width": 2,
+      "height": 0.9,
+      "theme": 2,
+      "file": "obstaculos/13.glb"
+    },
+    {
+      "id": 13,
+      "name": "Cavalete",
+      "kind": "barrier",
+      "variant": 1,
+      "effect": "hit",
+      "width": 1.8,
+      "height": 1.3,
+      "theme": 2,
+      "file": "obstaculos/14.glb"
+    },
+    {
+      "id": 14,
+      "name": "Caixote",
+      "kind": "crates",
+      "variant": 0,
+      "effect": "hit",
+      "width": 1.1,
+      "height": 1,
+      "theme": 2,
+      "file": "obstaculos/15.glb"
+    },
+    {
+      "id": 15,
+      "name": "Caixas empilhadas",
+      "kind": "crates",
+      "variant": 1,
+      "effect": "hit",
+      "width": 1.6,
+      "height": 1.9,
+      "theme": 2,
+      "file": "obstaculos/16.glb"
+    },
+    {
+      "id": 16,
+      "name": "Tronco na pista",
+      "kind": "log",
+      "variant": 0,
+      "effect": "hit",
+      "width": 2,
+      "height": 0.85,
+      "theme": 2,
+      "file": "obstaculos/17.glb"
+    },
+    {
+      "id": 17,
+      "name": "Raízes expostas",
+      "kind": "roots",
+      "variant": 0,
+      "effect": "slow",
+      "width": 1.9,
+      "height": 0.65,
+      "theme": 2,
+      "file": "obstaculos/18.glb"
+    },
+    {
+      "id": 18,
+      "name": "Estacas de pedra",
+      "kind": "spikes",
+      "variant": 0,
+      "effect": "hit",
+      "width": 1.9,
+      "height": 1.5,
+      "theme": 3,
+      "file": "obstaculos/19.glb"
+    },
+    {
+      "id": 19,
+      "name": "Coluna rachada",
+      "kind": "pillar",
+      "variant": 0,
+      "effect": "hit",
+      "width": 1.2,
+      "height": 1.8,
+      "theme": 3,
+      "file": "obstaculos/20.glb"
+    },
+    {
+      "id": 20,
+      "name": "Placas tombadas",
+      "kind": "panels",
+      "variant": 0,
+      "effect": "slow",
+      "width": 2,
+      "height": 0.6,
+      "theme": 3,
+      "file": "obstaculos/21.glb"
+    },
+    {
+      "id": 21,
+      "name": "Armadilha de grades",
+      "kind": "grate",
+      "variant": 0,
+      "effect": "slow",
+      "width": 2,
+      "height": 0.35,
+      "theme": 3,
+      "file": "obstaculos/22.glb"
+    },
+    {
+      "id": 22,
+      "name": "Barreira de energia",
+      "kind": "energy",
+      "variant": 0,
+      "effect": "hit",
+      "width": 1.8,
+      "height": 1.3,
+      "theme": 3,
+      "file": "obstaculos/23.glb"
+    },
+    {
+      "id": 23,
+      "name": "Montículo de detritos",
+      "kind": "debris",
+      "variant": 0,
+      "effect": "slow",
+      "width": 2,
+      "height": 0.75,
+      "theme": 3,
+      "file": "obstaculos/24.glb"
+    }
+  ]
+}

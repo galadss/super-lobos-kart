@@ -1,0 +1,61 @@
+.panel.content-panel.championship-panel {
+  top: max(70px, calc((100dvh - 660px) / 2));
+  right: 50%;
+  bottom: 12px;
+  left: auto;
+  width: min(820px, 94vw);
+  height: fit-content;
+  max-height: calc(100dvh - 82px);
+  transform: translateX(50%);
+  overflow: auto;
+}
+.gp-grid,.circuit-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+.gp-card,.circuit-card {
+  min-width: 0;
+  border: 1px solid color-mix(in srgb,var(--region) 55%,#15354b);
+  color: #effaff;
+  background: linear-gradient(145deg,#102c45,#07182c);
+  text-align: left;
+  cursor: pointer;
+}
+.gp-card:hover,.gp-card.controller-focus,.circuit-card:hover,.circuit-card.controller-focus {
+  border-color: var(--region);
+  box-shadow: 0 0 16px color-mix(in srgb,var(--region) 30%,transparent);
+}
+.gp-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: clamp(10px,2dvh,20px);
+}
+.gp-number { color: var(--region); font: italic 900 30px/.9 'Barlow Condensed',Impact,sans-serif; }
+.gp-copy { display: grid; gap: 4px; }
+.gp-copy b,.circuit-copy b { font: 900 clamp(16px,2.5vw,23px)/1 'Barlow Condensed',Impact,sans-serif; }
+.gp-copy small,.circuit-copy span { color: #bed3e3; font: 700 10px Nunito,sans-serif; }
+.gp-arrow { margin-left: auto; color: var(--region); font-size: 20px; }
+.circuit-card { padding: 0; overflow: hidden; }
+.circuit-map {
+  height: clamp(65px,16dvh,145px);
+  display: grid;
+  place-items: center;
+  color: var(--region);
+  background: radial-gradient(ellipse at center,color-mix(in srgb,var(--region) 13%,#0a2035),#081a2e 75%);
+}
+.circuit-map svg { width: 85%; height: 94%; }
+.circuit-copy { display: grid; gap: 4px; padding: 9px 12px; }
+.circuit-copy small { color: var(--region); font: 900 8px Nunito,sans-serif; letter-spacing: 1.4px; }
+.cup-start { margin-top: 12px; }
+.championship-panel .back-link { display: block; margin-top: 8px; }
+@media (max-width:560px) {
+  .panel.content-panel.championship-panel { padding: 10px; }
+  .gp-grid,.circuit-grid { gap: 6px; }
+  .gp-card { padding: 8px; gap: 6px; }
+  .gp-number { font-size: 20px; }
+  .gp-copy b,.circuit-copy b { font-size: 15px; }
+  .gp-copy small,.circuit-copy span { font-size: 8px; }
+  .circuit-copy { padding: 6px; }
+}
