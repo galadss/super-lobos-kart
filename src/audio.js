@@ -25,12 +25,12 @@ export function createAudio(){
   function gain(parent,value){
     const g=ctx.createGain();g.gain.value=value;g.connect(parent);return g;
   }
-  function sound(data,parent,value,loop=false,rate=1){
+  function sound(data,parent,value,loop=false,rate=1,offset=0){
     const source=ctx.createBufferSource(),amp=gain(parent,value);
     source.buffer=data;source.loop=loop;source.playbackRate.value=rate;
     source.connect(amp);
     source.onended=()=>{amp.disconnect();source.disconnect()};
-    source.start();
+    source.start(0,offset%data.duration);
     return {source,amp};
   }
   function unlock(){
@@ -81,12 +81,33 @@ export function createAudio(){
     if(ctx)slew((name==='music'?songs:fx).gain,volume[name],ctx);
     pulse(520,980,.13);
   }
+  let menu=null,menuId=null;
+  const themes=new Map();
+  function menuMusic(id){
+    if(id===menuId)return;
+    menuId=id;
+    if(menu){
+      slew(menu.amp.gain,0,ctx,.065);
+      menu.source.stop(ctx.currentTime+.4);
+      menu=null;
+    }
+    if(!id)return;
+    if(!themes.has(id))themes.set(id,decode(id));
+    const pending=themes.get(id);
+    pending.then(data=>{
+      if(menuId!==id||menu)return;
+      menu=sound(data,songs,0,true);
+      slew(menu.amp.gain,.77,ctx,.1);
+    }).catch(()=>{themes.delete(id);if(menuId===id)menuId=null});
+  }
   function reset(){
     if(track){track.source.stop();track=null}
     previous={};ended=false;active=false;
   }
   function step(S){
     if(!ctx||document.hidden)return;
+    const inRace=S.view==='race'||S.view==='results'||(S.view==='options'&&S.optionReturn==='pause');
+    menuMusic(inRace?null:['characters','garage'].includes(S.view)?'select':'home');
     const racing=S.view==='race'&&!S.paused,p=S.racers[S.selected];
     if(!racing||!p){
       if(active){
@@ -111,7 +132,7 @@ export function createAudio(){
       if(countdown)pulse(640,640,.21,.33);
       else pulse(1200,1320,.55,.35);
     }
-    if(!countdown&&buffer&&!track)track=sound(buffer,songs,0,true);
+    if(!countdown&&S.time>0&&buffer&&!track)track=sound(buffer,songs,.88,true,1,S.time);
     if(track)slew(track.amp.gain,p.ejected?.45:.88,ctx,.19);
     const v=p.speed,throttle=p.throttle||0,skidding=(p.drifting&&Math.abs(p.slip)>.09)||p.spinTime>0;
     if(engine){
@@ -156,5 +177,5 @@ export function createAudio(){
     if(master)slew(master.gain,muted?0:1,ctx,.012);
   }
   return {get muted(){return muted},toggleMute,volume,cycle,play,reset,step,unlock,
-    status:()=>({state:ctx?.state,clips:bank.size,loaded,playing:!!track&&active,engine:engine?.amp.gain.value,skid:skid?.amp.gain.value,music:track?.amp.gain.value})};
+    status:()=>({state:ctx?.state,clips:bank.size,loaded,menu:menu&&menuId,playing:!!track&&active,engine:engine?.amp.gain.value,skid:skid?.amp.gain.value,music:track?.amp.gain.value})};
 }
