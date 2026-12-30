@@ -1,3 +1,4 @@
+import {createChaseCamera} from './chase-camera.js';
 import {KO_TIME,returnToRace,tickProtection,canTarget} from './knockout.js';
 import {jump,gravity,touchDown,releaseSuspension,mass} from './impacts.js';
 import {classify,showStandings,points} from './cup.js';
@@ -55,7 +56,7 @@ import {mountHUD,paintItem} from './race-hud.js';
 import './race-hud.css';
 const progress=createProgress({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 const mixer=createAudio();
-const S={gpIndex:0,circuitIndex:0,championship:false,round:0,cupScores:[],view:'home',selected:4,racers:[],crates:[],hazards:[],ramps:[],obstacles:[],secret:null,particles:null,paused:false,countdown:3,time:0,nitro:26,score:0,message:'',messageTime:0,lookBack:false,settings:{shake:true,snow:true},padFamily:'keyboard',padName:'',padIndex:-1,oldButtons:[],focus:0,repeat:0,optionReturn:'home'};
+const S={gpIndex:0,circuitIndex:0,championship:false,round:0,cupScores:[],view:'home',selected:4,racers:[],crates:[],hazards:[],ramps:[],obstacles:[],secret:null,particles:null,paused:false,countdown:3,time:0,nitro:26,score:0,message:'',messageTime:0,lookBack:false,settings:{shake:false,snow:true},padFamily:'keyboard',padName:'',padIndex:-1,oldButtons:[],focus:0,repeat:0,optionReturn:'home'};
 const remotes=new Map();
 let netClock=0, pendingItems=0, spectator=false;
 const lobby=createLobby({ui,drivers,unlocked:progress.unlocked,onBack:renderHome,
@@ -86,6 +87,7 @@ function goOnline(){
   setView('lobby');lobby.open();
 }
 const scene=new THREE.Scene();scene.background=new THREE.Color('#07172b');scene.fog=new THREE.FogExp2('#07172b',.0048);
+const followKart=createChaseCamera();
 const camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,650);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.16;root.prepend(renderer.domElement);
 const ambient=new THREE.HemisphereLight(0x9ddfff,0x253452,1.55);scene.add(ambient);
@@ -553,7 +555,7 @@ function renderCharacters(){
   ui.innerHTML=driverSelection(S.pick,currentTrack.name,S.previewEdition,progress.unlocked);
   bind();refreshController();
 }
-function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração de câmera</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
+function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração no impacto</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
 let minimap;
 function renderRaceHUD(){
   setView('race');
@@ -1187,34 +1189,7 @@ function updateCamera(dt){
   }else if(S.view==='race'&&S.countdown>3)previewCamera(camera,currentTrack,S.countdown,overlay);
   else if(S.view==='race'&&S.racers[S.selected]){
     const p=S.racers[S.selected], road=racerPoint(p);
-    const intro=THREE.MathUtils.smoothstep(S.countdown,.9,2.7);
-    const back=S.lookBack ? -1 : 1;
-    const pitch=road.pitch??Math.atan(road.grade),yaw=road.yaw;
-    camera.up.set(-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch));
-    const dir=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
-    dir.applyAxisAngle(camera.up,p.ejected?0:p.heading-.89*p.slip);
-    const side=new THREE.Vector3().crossVectors(camera.up,dir);
-    const origin=new THREE.Vector3(road.x,road.y,road.z);
-    if(p.free){origin.y=p.free.y;dir.y=clamp(p.verticalVelocity/100,-.28,.16);dir.normalize()}
-    const widthFit=clamp(.95/camera.aspect,1,1.35);
-    const distance=mix(S.lookBack ? 6.9 : 7.1,12.8,intro)*widthFit;
-    camera.position.copy(origin).addScaledVector(dir,-back*distance)
-      .addScaledVector(side,-p.lane*mix(.065,.9,intro));
-    const lift=p.ejected ? 0 : p.jumpY;
-    camera.position.addScaledVector(camera.up,mix(3.95,6.9,intro)*widthFit+(p.free ? .5 : lift*.65));
-    const target=origin.clone().addScaledVector(dir,back*mix(4.6,-.5,intro)).addScaledVector(side,-p.lane*intro);
-    target.addScaledVector(camera.up,.86+(p.free?0:lift*.5));
-    if(p.ejected){
-      const chase=p.ejectionKartPosition.clone().sub(origin);
-      camera.position.add(chase);
-      target.add(chase);
-    }
-    if(S.settings.shake&&!S.paused){
-      const amount=p.speed/10*.025+Math.abs(p.slip)*.05+S.bump*.52;
-      camera.position.addScaledVector(side,Math.sin(S.time*44)*amount);
-    }
-    camera.lookAt(target);
-    camera.fov=mix(camera.fov,55+Math.min(4.5,p.speed*.38)+(p.nitroActive?1.2:0),1-Math.exp(-dt*4.2));
+    followKart(camera,p,road,S,dt);
   }else{
     camera.up.set(0,1,0);
     const p=pointAt(0),dir=new THREE.Vector3(Math.sin(p.yaw),0,Math.cos(p.yaw));

@@ -1,12 +1,12 @@
 {
   "name": "super-lobos-kart",
-  "version": "1.5.7",
+  "version": "1.5.8",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node scripts/check-game.mjs && node scripts/check-expansion.mjs && node scripts/check-motion.mjs && node scripts/check-free.mjs && node scripts/check-minimap.mjs && node scripts/check-launcher.mjs && node scripts/check-riders.mjs && node scripts/check-cup.mjs && node scripts/check-impacts.mjs"
+    "test": "node scripts/check-game.mjs && node scripts/check-expansion.mjs && node scripts/check-motion.mjs && node scripts/check-free.mjs && node scripts/check-minimap.mjs && node scripts/check-launcher.mjs && node scripts/check-riders.mjs && node scripts/check-cup.mjs && node scripts/check-impacts.mjs && node scripts/check-camera.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.1",
