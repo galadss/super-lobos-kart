@@ -39,7 +39,7 @@
 .driver-panel .pilot-stats {
   flex: none;
   display: grid;
-  gap: clamp(6px, 1.25dvh, 12px);
+  gap: clamp(3px, .75dvh, 8px);
   font: 800 clamp(10px, 1vw, 12px)/1.1 Nunito, sans-serif;
   font-variant-numeric: tabular-nums;
 }

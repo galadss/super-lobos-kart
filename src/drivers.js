@@ -13,7 +13,7 @@ export const drivers = [
   { name: 'Zane',   color: '#22b9dd', max: 9.8, accel: 3.0, launch: 5.6, drift:  6.3, handling:  4.1, role: 'Velocidade final' },
   { name: 'Vodka',  color: '#f49b2c', max: 7.3, accel: 9.8, launch: 9.2, drift:  6.5, handling:  8.6, role: 'Aceleração' }
 ].map((d,i)=>({
-  ...d,ability:abilities[i],max:Math.round(d.max*7)/10,accel:Math.round(d.accel*8)/10,
+  ...d,weight:[6,5,8,4,5.5,3,10,7,2][i],ability:abilities[i],max:Math.round(d.max*7)/10,accel:Math.round(d.accel*8)/10,
   handling:Math.round(d.handling*8.5)/10,launch:Math.round(d.launch*8.4)/10,drift:Math.round(d.drift*8.4)/10
 }));
 
@@ -22,7 +22,8 @@ const stats = [
   ['accel', 'Aceleração', 'Rapidez para ganhar velocidade'],
   ['launch', 'Arranque', 'Aceleração nos primeiros 40 km/h'],
   ['drift', 'Drift', 'Resposta do kart ao ajustar o ângulo da derrapagem'],
-  ['handling', 'Agilidade', 'Rapidez para fazer curvas e mudar de faixa']
+  ['handling', 'Agilidade', 'Rapidez para fazer curvas e mudar de faixa'],
+  ['weight', 'Peso', 'Mais peso transfere mais impulso e reduz o recuo nas batidas']
 ];
 
 const number = index => String(index + 1).padStart(2, '0');

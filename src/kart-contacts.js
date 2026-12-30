@@ -1,3 +1,4 @@
+import {impulse} from './impacts.js';
 import {KART_WIDTH, KART_LENGTH} from './road.js';
 
 const HALF_W = KART_WIDTH / 2;
@@ -8,7 +9,7 @@ const SKIN = .003;
 function footprint(racer, pointAtRacer) {
   const p = pointAtRacer(racer);
   return {
-    loop:p.loop, steep:Math.abs(p.grade)>.19,racer, x:p.x, y:p.y + racer.jumpY, z:p.z,
+    yaw:p.yaw,loop:p.loop, steep:Math.abs(p.grade)>.19,racer, x:p.x, y:p.y + racer.jumpY, z:p.z,
     sin:Math.sin(p.yaw+racer.heading), cos:Math.cos(p.yaw+racer.heading)
   };
 }
@@ -35,12 +36,18 @@ function overlap(a, b, track) {
   const side = width - Math.max(Math.abs(sideA),Math.abs(sideB));
   const along = length - Math.max(Math.abs(alongA),Math.abs(alongB));
   if (side <= 0 || along <= 0) return null;
+  // Opposing noses cancel when averaging the two forward axes.
+  if(a.cos*b.cos+a.sin*b.sin<-.55){
+    const yaw=a.yaw??0;
+    const lateral=x*Math.cos(yaw)-z*Math.sin(yaw);
+    return {side,along,sign:lateral>=0?1:-1,aBehind:x*Math.sin(yaw)+z*Math.cos(yaw)>=0};
+  }
   return {side, along, sign:sideA+sideB >= 0 ? 1 : -1, aBehind:alongA+alongB >= 0};
 }
 
 function separateSides(a, b, sign, depth) {
   const amount = depth + SKIN;
-  const share = (a.shield > 0) === (b.shield > 0) ? .5 : a.shield > 0 ? .15 : .85;
+  const {share}=impulse(a,b,0);
   a.lane-=sign*amount*share;
   b.lane+=sign*amount*(1-share);
   return true;
@@ -48,20 +55,17 @@ function separateSides(a, b, sign, depth) {
 
 function bumpSides(a, b, sign) {
   const closing = Math.max(0,(a.steerSpeed-b.steerSpeed)*sign);
-  const impulse = Math.min(7, 2.4 + closing*.4);
-  for (const r of [a,b]) {
-    if (r.shield > 0) continue;
-    r.pushSpeed = (r === a ? -sign : sign)*impulse*(r.index===6?.55:1);
-    r.speed *= .96;
-  }
+  const {loss,gain}=impulse(a,b,closing);
+  a.pushSpeed-=sign*Math.min(19,loss);
+  b.pushSpeed+=sign*Math.min(19,gain);
 }
 
-function bumpRear(rear, front, impact) {
-  // The front kart receives momentum without jumping past track triggers.
-  const transfer = front.shield > 0 ? 0 : impact*.55;
-  const drop = rear.shield > 0 ? .45 : .65;
-  front.speed += Math.min(transfer, Math.max(0, front.max+3-front.speed));
-  rear.speed = Math.max(0, Math.min(front.speed, rear.speed-impact*drop));
+function bumpRear(rear,front,closing){
+  // Project the impulse back onto each driver's forward direction.
+  const dirA=Math.sign(Math.cos(rear.heading)),dirB=Math.sign(Math.cos(front.heading));
+  const {loss,gain}=impulse(rear,front,closing*10);
+  rear.speed=Math.max(0,rear.speed-dirA*loss/10);
+  front.speed=Math.min(Math.max(front.speed,front.max+3),Math.max(0,front.speed+dirB*gain/10));
 }
 
 // Resolve every unique pair, including AI vs AI. The per-pair timers only
@@ -80,7 +84,7 @@ export function resolveKartContacts(racers, track, pointAtRacer, time, onContact
         const hit = overlap(cars[i],cars[j],track);
         if (!hit) continue;
         const rear = hit.aBehind ? a : b, front = hit.aBehind ? b : a;
-        const closing = Math.max(0, rear.speed-front.speed);
+        const closing = Math.max(0, rear.speed*Math.cos(rear.heading)-front.speed*Math.cos(front.heading));
         const fresh = a.contactUntil[b.index] <= time;
         // If a landing or a merge leaves no room across the road, let
         // the trailing kart fall in line instead of pinning it in a pack.
@@ -89,13 +93,16 @@ export function resolveKartContacts(racers, track, pointAtRacer, time, onContact
         if(a.free||b.free){
           // Lanes have no meaning during free flight. Resolve in world space.
           const dx=cars[i].x-cars[j].x,dz=cars[i].z-cars[j].z;
-          const gap=Math.hypot(dx,dz),amount=(Math.min(hit.side,hit.along)+SKIN)/(a.free&&b.free?2:1);
+          const gap=Math.hypot(dx,dz),amount=Math.min(hit.side,hit.along)+SKIN;
+          const share=a.free&&b.free?impulse(a,b,0).share:a.free?1:0;
           for(const r of [a,b])if(r.free){
-            const push=r===a?amount:-amount;
+            const push=r===a?amount*share:-amount*(1-share);
             r.free.x+=push*(gap?dx/gap:1);
             r.free.z+=push*(gap?dz/gap:0);
           }
           if(fresh){
+            if(lateral)bumpSides(a,b,hit.sign);
+            else bumpRear(rear,front,closing);
             a.contactUntil[b.index]=b.contactUntil[a.index]=time+.38;
             onContact(rear,front,lateral,closing);
           }

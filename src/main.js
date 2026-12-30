@@ -1,3 +1,4 @@
+import {jump,gravity,touchDown,releaseSuspension,mass} from './impacts.js';
 import {classify,showStandings,points} from './cup.js';
 import {previewSeconds,mountPreview,previewCamera,victoryLap} from './cinematic.js';
 import {cockpit} from './steering.js';
@@ -247,7 +248,7 @@ function placeRacer(r){
   r.group.rotation.set(-pitch,p.yaw,Math.atan(p.bank||0),'YXZ');
   r.group.rotateY(yaw-p.yaw);
   if(r.free){r.group.rotateX(-Math.atan2(r.verticalVelocity,54));r.group.rotateZ(r.wheelInput*.22)}
-  if(r.trickTimer>0)r.group.rotateX(r.trickTimer/.56*TAU);
+  if(r.trickTimer>0)r.group.rotateX(r.trickTimer/.28*TAU);
   r.group.userData.driver.visible=true;r.group.userData.ejectedSprite.visible=false;
   r.group.userData.body.material.emissive.set(r.shield>0?'#2fe8ff':'#000000');r.group.userData.body.material.emissiveIntensity=r.shield>0?.75:0;
 }
@@ -312,7 +313,7 @@ function updateEjection(r,dt){
     r.previousDistance=r.distance;
     r.bearing=r.travel=racerPoint(r).yaw;
     r.falling=r.ejected=false; r.speed=r.max*.43; r.hitTimer=.18; r.recovery=1.4; r.trackHitCooldown=.85;
-    r.grounded=true;r.flightSpent=false; r.jumpY=0; r.verticalVelocity=0;
+    r.bounces=r.rebound=0;r.grounded=true;r.flightSpent=false; r.jumpY=0; r.verticalVelocity=0;
     r.group.userData.ejectedSprite.visible=false;
     if(!r.ai){tell(r,'DE VOLTA À PISTA',1);}
   }
@@ -822,7 +823,7 @@ function updateTrackInteractions(p,dt){
   }
   for(const ramp of S.ramps){
     if(!crossed(ramp.phase) || Math.abs(p.lane-ramp.lane)>ramp.width || p.rampCooldown>0 || !p.grounded) continue;
-    p.grounded=false;p.verticalVelocity=8.6;p.jumpY=.04;p.airTime=0;p.rampCooldown=1.2;p.boostTime=Math.max(p.boostTime,.55);
+    p.bounces=p.rebound=0;p.jumpCharge=.48;p.grounded=false;p.verticalVelocity=10.5;p.jumpY=.04;p.airTime=0;p.rampCooldown=1.2;p.boostTime=Math.max(p.boostTime,.55);
     if(!p.ai){tell(p,'RAMPA! MANOBRA NO AR',1);}
   }
   if(p.shield>0 || p.trackHitCooldown>0) return;
@@ -857,31 +858,25 @@ function steer(r,input,dt){
 }
 function updateJump(r,dt,held){
   if(r.grounded)return;
-  r.airTime+=dt;
-  if(held && r.jumpCharge<.48){
-    r.jumpCharge=Math.min(.48,r.jumpCharge+dt);
-    r.verticalVelocity+=4.9*dt;
-  }
-  if(!r.ai||r.free){r.verticalVelocity-=21*dt;return}
+  gravity(r,dt,held);
+  if(!r.ai||r.free)return;
   r.jumpY+=r.verticalVelocity*dt;
-  r.verticalVelocity-=16.2*dt;
-  if(r.jumpY<=0 && r.verticalVelocity<0){
-    r.jumpY=0; r.verticalVelocity=0; r.grounded=true;
-  }
+  if(r.jumpY<=0&&r.verticalVelocity<0)touchDown(r,-r.verticalVelocity);
 }
 function updatePlayer(p,input,dt){
   p.pitchInput=input.pitch||0;
   const press=input.jump&&!p.jumpHeldLast;
   const disabled=p.knockTime>0||p.spinTime>0;
+  releaseSuspension(p,input.drift||input.brake||press);
   updateFlight(p,dt,press,disabled);
   if(p.flying)p.feats|=feat.flight;
   if(press && !disabled && p.grounded){
-    p.grounded=false; p.verticalVelocity=6.25; p.jumpY=.025; p.jumpCharge=0; p.airTime=0;
+    jump(p);
   }
   if(!p.flying)updateJump(p,dt,input.jump);
-  if(input.trick && !p.trickHeldLast && !p.grounded && p.airTime>.08 && p.trickTimer<=0){
+  if(input.trick && !p.trickHeldLast && !p.grounded && !p.bounces && p.airTime>.055 && p.trickTimer<=0){
     const gain=p.index===4?26:13;
-    p.feats|=feat.trick;p.score+=100; p.nitro=clamp(p.nitro+gain,0,100); p.trickTimer=.56;
+    p.feats|=feat.trick;p.score+=100; p.nitro=clamp(p.nitro+gain,0,100); p.trickTimer=.28;
     tell(p,'MANOBRA +100　 NITRO +'+gain,1.25);
   }
   if(updateDrift(p,input.drift,disabled)===3)p.feats|=feat.drift;
@@ -896,6 +891,7 @@ function updatePlayer(p,input,dt){
 }
 
 function updateAI(r,dt){
+  releaseSuspension(r,false);
   if(r.free){updateJump(r,dt,false);return}
   if(S.time>=r.nextUse&&r.items.some(Boolean)){
     const slot=r.items[1]&&r.items[0]==='Míssil'?1:r.items.findIndex(Boolean);
@@ -955,8 +951,8 @@ function kartImpact(rear,front,lateral,closing){
   // The attack depends on closing speed. A glancing blow pushes the
   // victim away from the point of contact; steering can aim a central hit.
   const boosted=rear.nitroActive || rear.boostTime>0;
-  const force=closing+(boosted && closing>.45 ? 1.12 : 0);
-  const ram=!lateral && force>=1.12 && rear.speed+closing*.65>3.6;
+  const force=(closing+(boosted && closing>.45 ? 1.12 : 0))*2*mass(rear)/(mass(rear)+mass(front));
+  const ram=Math.cos(rear.heading)>0&&Math.cos(front.heading)>0&&!lateral && force>=1.12 && rear.speed+closing*.65>3.6;
   if(!ram || front.recovery>0){
     for(const r of [front,rear])if(!(r.noticeEnd>S.time))tell(r,'TOQUE DE KART',.48);
     return;
@@ -973,7 +969,7 @@ function kartImpact(rear,front,lateral,closing){
 
   front.knockTime=Math.min(.86,.35+force*.11);
   front.knockSource=rear;
-  front.pushSpeed=side*Math.min(18,3.4+force*3.2)*(front.index===6?.55:1);
+  front.pushSpeed=side*Math.min(18,3.4+force*3.2);
   front.drifting=false;front.driftTime=0;front.turnRate=0;
   powerFX.burst(b,'impact',front);
   if(!rear.ai)tell(rear,'BATIDA!   '+front.name.toUpperCase()+' DERRAPOU',.9);
@@ -1372,7 +1368,7 @@ if(import.meta.env.DEV){
         position:raceOrder().indexOf(p)+1,player:{index:p.index,rider:p.rider,free:!!p.free,y:p.group.position.y,ejected:p.ejected,gate:p.nextGate,missed:p.missed,frame:p.group.userData.driver.userData.direction,speed:Math.round(p.speed*20),
           x:p.group.position.x,z:p.group.position.z,heading:p.heading,lane:p.lane,phase:p.distance,
           drifting:p.drifting,driftSide:p.driftSide,slip:p.slip,turnRate:p.turnRate,wheelAngle:p.group.userData.controls.angle,
-          boostTime:p.boostTime,nitroActive:p.nitroActive,maxSpeed:Math.round(p.max*20),flight:p.flying,stamina:p.stamina,jump:p.jumpY,score:p.score,
+          boostTime:p.boostTime,nitroActive:p.nitroActive,weight:p.weight,bounces:p.bounces||0,maxSpeed:Math.round(p.max*20),flight:p.flying,stamina:p.stamina,jump:p.jumpY,score:p.score,
           nitro:p.nitro,items:p.items,shortcut:p.shortcut,lookBack:S.lookBack},
         touch,muted:mixer.muted,
         map:{coordinates:'origin=center, radius=100, x right, y down, player=(0,14), forward up',

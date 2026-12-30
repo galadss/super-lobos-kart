@@ -1,3 +1,4 @@
+import {touchDown} from './impacts.js';
 import {LANE_LIMIT} from './road.js';
 
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -191,7 +192,7 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
     }
   }
   const slope=surface?(surface.y-prev.y)/dt:0;
-  const crest=!hit&&r.scrape<=0&&!airborne&&surface&&r.surfaceV!=null&&r.surfaceV-slope>Math.max(.55,21*dt);
+  const crest=!hit&&r.scrape<=0&&!airborne&&surface&&r.surfaceV!=null&&r.surfaceV-slope>Math.max(.55,34*dt);
   if(crest||(!surface&&!airborne)){
     r.verticalVelocity=r.surfaceV||0;
     next.y+=r.verticalVelocity*dt;
@@ -208,9 +209,17 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
     r.distance+=delta;
     if(r.free)r.previousDistance=r.distance;
     r.lane=surface.lane;r.shortcut=surface.shortcut;
-    r.surfaceV=airborne||hit?null:slope;
-    r.free=null;r.grounded=true;r.jumpY=0;r.verticalVelocity=0;r.flying=false;
-    r.heading=angleDelta(r.bearing,pointAt(r).yaw);
+    r.free=null;
+    const road=pointAt(r);
+    r.surfaceV=hit?null:slope;
+    if(airborne){
+      const along=r.travel-road.yaw;
+      const grade=road.grade||0,bank=road.bank||0;
+      const rise=r.speed*scale*(grade*Math.cos(along)+bank*Math.sin(along));
+      r.surfaceV=rise;
+      touchDown(r,road.loop?0:(rise-r.verticalVelocity)/Math.hypot(1,grade,bank));
+    }else r.grounded=true;
+    r.heading=angleDelta(r.bearing,road.yaw);
     return 0;
   }
   r.free=next;

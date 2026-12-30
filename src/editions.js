@@ -9,6 +9,6 @@ export const editions=[
  [5,'ale_natalina','Ale Natalina','Trenó Polar','#d51935',[8,9,4,5]],
  [6,'gio_negro','Gio Negro','Orbe Sombrio','#8424c8',[7,1,2,7]],
  [7,'zane_sabao','Zane Sabão','Espuma Turbo','#ff9fab',[6,8,0,9]]
-].map(([slot,id,name,kart,color,kit],i)=>({slot,id,name,kart,color,kit:[...kit,i+1],edition:i+1,trophy:[2,6,8,5,0,10,3][i]}));
+].map(([slot,id,name,kart,color,kit],i)=>({slot,id,name,kart,color,weight:[7,3,10,4,5,9,2][i],kit:[...kit,i+1],edition:i+1,trophy:[2,6,8,5,0,10,3][i]}));
 export const special=(slot,edition)=>editions.find(e=>e.slot===slot&&e.edition===edition);
 export const riderId=(slot,edition)=>special(slot,edition)?.id||baseIds[slot];

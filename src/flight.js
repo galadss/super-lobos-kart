@@ -1,7 +1,7 @@
 export function updateFlight(p,dt,pressed,disabled){
   if(disabled)p.flying=false;
   if(pressed&&!disabled&&!p.grounded&&!p.flying&&!p.flightSpent&&p.stamina>=.55){
-    p.flying=true;p.flightSpent=true;
+    p.bounces=p.rebound=0;p.flying=true;p.flightSpent=true;
     p.verticalVelocity=Math.max(9,p.verticalVelocity||0);p.drifting=false;p.driftTime=0;
   }else if(pressed&&p.flying)p.flying=false;
   if(p.flying){
