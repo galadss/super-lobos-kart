@@ -1,4 +1,5 @@
-const trophies=[
+import {editions} from './editions.js';
+export const trophies=[
   ['Chegada','Complete três voltas.'],
   ['Líder da matilha','Vença uma corrida.'],
   ['Lobo dourado','Solte um drift de nível 3.'],
@@ -52,19 +53,19 @@ export function createProgress(storage){
     return '<section class="trophy-board"><div class="eyebrow">LOBOS BRANCOS　 /　 '+total+' DE '+trophies.length+' DESBLOQUEADAS</div>'+
       '<h1>Conquistas</h1><div class="trophy-meter"><i style="width:'+100*total/trophies.length+'%"></i></div>'+
       '<div class="trophies">'+trophies.map(([name,rule],i)=>{
-        const earned=!!(bits&1<<i);
+        const earned=!!(bits&1<<i),reward=editions.find(e=>e.trophy===i);
         return '<article class="'+(earned?'earned':'')+'"><i aria-label="'+(earned?'Conquistada':'Bloqueada')+'">'+
-          (earned?'✓':String(i+1).padStart(2,'0'))+'</i><div><b>'+name+'</b><small>'+rule+(i===11?' '+tracks.size+'/32':'')+'</small></div></article>';
+          (earned?'✓':String(i+1).padStart(2,'0'))+'</i><div><b>'+name+'</b><small>'+rule+(reward?' · '+reward.name:'')+(i===11?' '+tracks.size+'/32':'')+'</small></div></article>';
       }).join('')+'</div><button class="back-link" data-action="home">← VOLTAR AO MENU</button></section>';
   }
-  return {watch,finish,markup,notification:()=>latest?'ÚLTIMA CONQUISTA   •   '+latest.toUpperCase():'COMPLETE UMA CORRIDA PARA COMEÇAR SEU MURAL'};
+  return {watch,finish,markup,unlocked:e=>!!(bits&(1<<e.trophy)),notification:()=>latest?'ÚLTIMA CONQUISTA   •   '+latest.toUpperCase():'COMPLETE UMA CORRIDA PARA COMEÇAR SEU MURAL'};
 }
 
 export const guide=`<section class="trophy-board field-guide">
   <div class="eyebrow">LOBOS BRANCOS　 /　 SUPER LOBOS KART</div>
   <h1>Guia da matilha</h1>
   <p><b>Corrida</b> Escolha uma etapa ou dispute quatro em sequência para ganhar o Grand Prix. A corrida tem três voltas.</p>
-  <p><b>Drift</b> Entre na curva e segure o pulo. Vire para dentro para fechar a trajetória ou para fora para abrir. Solte o pulo para receber o impulso das faíscas azuis, prateadas ou douradas.</p>
+  <p><b>Drift</b> Segure o botão de drift na reta ou na curva. A primeira virada fixa o lado. Vire para dentro para fechar o arco ou para fora para abrir. Solte para alinhar o kart. Use o nitro manualmente, inclusive na derrapagem.</p>
   <p><b>Voo</b> Pule duas vezes. Use a manobra no ar para carregar nitro. Passe sobre as setas nos loops.</p>
   <p><b>Caixas</b> Com dois poderes, as próximas caixas seguem o kart. Use um poder para abrir a próxima. Com espaço livre, encoste na caixa de um rival para roubá-la. O Lobinho protege sua carga.</p>
   <p><b>Perigo</b> Faixas laranjas na borda indicam quedas. As barreiras luminosas seguram o kart.</p>

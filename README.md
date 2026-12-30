@@ -6,13 +6,14 @@ Jogo de corrida em Three.js com nove pilotos, oito Grand Prix e 32 circuitos fix
 
 ## Primeira corrida
 
-Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e selecione a pista e o piloto. Clique em **Personalizar** para montar seu kart. O kart mantém o rumo ao soltar a direção. Freie antes das curvas. Para entrar em drift, vire e segure o pulo. Depois de pousar, mantenha o pulo pressionado. Solte a direção para manter o arco, vire para dentro para fechá-lo e para fora para abri-lo. Solte o pulo para usar o turbo. Frear forte cancela a carga. Pular sem virar produz um salto mais alto.
+Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e selecione a pista e o piloto. Clique em **Personalizar** para montar seu kart. O kart mantém o rumo ao soltar a direção. Freie antes das curvas. Segure o drift já na reta para preparar a curva. A primeira virada fixa o lado até você soltar o drift. O salto tem a mesma altura em reta ou em curva. Segure o pulo para saltar mais alto.
 
 | Ação | Teclado | Controle com mapeamento padrão |
 | --- | --- | --- |
 | Direção | A, D ou setas | Analógico esquerdo |
 | Acelerar e frear | W, S ou setas | Gatilhos direito e esquerdo |
-| Pulo e drift | Espaço | Botão inferior |
+| Drift | Segurar X | Segurar LB (Xbox), L1 (DualSense) ou L (Pro Controller) |
+| Pulo | Espaço | Botão inferior |
 | Voo | Espaço duas vezes | Botão inferior duas vezes |
 | Manobra no ar | F | Botão esquerdo |
 | Nitro | Shift | Botão de ombro direito |
@@ -20,9 +21,25 @@ Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e 
 | Poderes | Q, E | Pressionar os analógicos |
 | Pausa ou menu online | Esc | Start |
 
-No celular, arraste o analógico à esquerda. Quanto mais longe do centro, mais o kart vira. É possível acelerar, virar e usar o pulo ou um poder ao mesmo tempo. Toque duas vezes em **Pulo · Drift** para voar. O botão de som silencia a partida e mantém os volumes escolhidos em Opções.
+No celular, arraste o analógico à esquerda. Quanto mais longe do centro, mais o kart vira. É possível acelerar, virar e usar o pulo ou um poder ao mesmo tempo. Toque duas vezes em **Pulo** para voar. O botão de som silencia a partida e mantém os volumes escolhidos em Opções.
 
 O minimapa acompanha seu kart em tempo real. A seta vermelha indica sua direção. A linha dourada mostra o caminho à frente e o tracejado azul marca o atalho. Os pontos têm a cor dos adversários e aparecem apenas enquanto eles estiverem dentro da região visível. O campo de visão aumenta com a velocidade.
+
+## Pilotos e edições especiais
+
+Em **Escolha de piloto → Especiais**, consulte os sete desbloqueios. O mural de conquistas mostra cada recompensa. O progresso pertence ao perfil local do navegador ou aplicativo. As edições têm um kart 3D exclusivo e configuração fixa. Mantêm a habilidade e a vaga de corrida de um piloto clássico.
+
+| Especial | Conquista | Kart | Vaga |
+| --- | --- | --- | --- |
+| Rod Pinga | Lobo dourado | Flecha 7 | Rod |
+| Galinha Allen | Carga extra | Espiga Express | Clydes |
+| Micas Buu | Ombro a ombro | Cacau Real | Micas |
+| Mari Feiticeira | Fora do radar | Cometa Arcano | Luiz |
+| Ale Natalina | Chegada | Trenó Polar | Ale |
+| Gio Negro | Campeão | Orbe Sombrio | Gio |
+| Zane Sabão | Asas abertas | Espuma Turbo | Zane |
+
+Os 16 pilotos usam sprites de oito ângulos. Para reimportar os vídeos originais com FFmpeg, execute `node scripts/import-riders.mjs "caminho/Corredores"`. Os vídeos de corpo inteiro fornecem os sprites de corrida e de ejeção. Os vídeos dos veículos fornecem as prévias e as referências dos modelos 3D.
 
 ## Oficina e voo
 
@@ -46,13 +63,15 @@ As 32 faixas instrumentais foram preparadas a partir de oito suítes originais, 
 
 A direção do chassi e a velocidade de deslocamento são independentes durante a derrapagem. O ângulo entre ambas dá uma medida do deslizamento lateral, como descrito nos [estudos de dinâmica veicular de Stanford](https://ddl.stanford.edu/publications/thesis/dynamics-and-control-drifting-automobiles). A simulação usa um modelo arcade de curvatura e aderência limitada. A trajetória vem da direção do jogador, sem esterço automático para seguir a pista.
 
-A mecânica de segurar o pulo, modular a curva e liberar um impulso progressivo usa como referência as [técnicas de corrida descritas pela Nintendo](https://www.nintendo.com/jp/ichikara/aabpa/index_en.html). Aqui, além da duração, contam a velocidade, a rotação e o deslizamento. Raspar na barreira suspende a carga. As faíscas passam por azul, prata e dourado. A saída dá 12, 22 ou 35 pontos de nitro.
+Com o drift ativo, o primeiro comando de direção define o lado da derrapagem. Solte a direção para manter o arco, vire para dentro para fechá-lo ou faça contraesterço para abri-lo. O indicador em graus mostra o ângulo entre o chassi e a trajetória. A velocidade máxima cai 6% na reta e até 18% no ângulo máximo. Você pode usar nitro durante a curva.
+
+Soltar o drift realinha o kart à trajetória atual, sem impulso ou recarga de nitro. As faíscas azuis, prateadas e douradas continuam indicando os três níveis da derrapagem para a conquista **Lobo dourado**.
 
 ## Multiplayer
 
 Abra **Multiplayer → Criar sala**. Escolha o circuito, um piloto e o limite de 2 a 9 pilotos. Outra pessoa pode entrar na sala enquanto ela estiver aguardando ou assistir inclusive durante uma corrida. Cada piloto humano precisa escolher um personagem livre. O anfitrião seleciona **Ir à oficina** depois que os pilotos entram. A largada espera todos confirmarem as peças. Espectadores não precisam confirmar. A IA completa o grid. As salas da versão 1.2 aparecem apenas para clientes com o mesmo protocolo. Quando o primeiro humano completa três voltas, a corrida termina.
 
-O anfitrião executa a simulação. Mantenha o jogo aberto em primeiro plano. Se o anfitrião sair, a sala encerra. Na lista, o ping mede a ida e volta entre o anfitrião e a central. Após entrar, o convidado mede a latência diretamente por WebRTC. Pode haver até oito espectadores em uma sala.
+O cliente que cria a sala executa a simulação. Cada piloto e espectador abre um canal WebRTC com esse anfitrião. Os comandos, as escolhas da oficina e o estado da corrida passam por esses canais. A central anuncia salas e encaminha as ofertas e respostas WebRTC. Se a central ficar indisponível após a conexão, o anfitrião local ainda pode iniciar a corrida com os participantes já conectados. Novas entradas dependem da central. Mantenha o jogo aberto em primeiro plano. Se o anfitrião sair, a sala encerra. Na lista, o ping mede a ida e volta entre o anfitrião e a central. Após entrar, o convidado mede a latência diretamente por WebRTC. Pode haver até oito espectadores em uma sala.
 
 A central na Vercel guarda o diretório e a sinalização em um Blob privado. Nomes são públicos. Navegadores trocam dados de conexão entre pares, incluindo possíveis endereços de rede. Salas sem atividade expiram após 90 segundos. A ligação direta usa STUN e pode falhar em redes restritivas sem TURN. O protótipo não tem contas verificadas, migração de anfitrião ou proteção contra trapaças do anfitrião.
 

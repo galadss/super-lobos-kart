@@ -71,16 +71,11 @@ body[data-view=race]{
 .item-slot b{font:700 calc(var(--slot)*.35)/.8 Nunito,sans-serif;color:var(--gold)}
 .item-slot .hud-glyph{width:calc(var(--slot)*.4);height:calc(var(--slot)*.4)}
 .item-slot span{font:700 max(9px,calc(var(--slot)*.134))/1 'Barlow Condensed',sans-serif}
-.item-slot small{
-  position:absolute;top:89%;left:50%;transform:translateX(-50%);z-index:2;
-  min-width:1.8em;padding:.16em .28em;border:1px solid var(--line);border-radius:4px;
-  background:#0c2037;color:var(--ivory);font:900 12px/1 Nunito,sans-serif;
-}
 .item-slot.has-item{background:radial-gradient(ellipse at 50% 40%,#25639e,#0b284c 54%,#5cabc9 65%,#0a1833 69%);box-shadow:0 0 14px #4ce3ff8f}
 .item-slot.has-item:active{filter:brightness(1.45)}
 .hud-avatar{width:calc(var(--slot)*.64);margin-left:calc(var(--slot)*.04)}
 .hud-avatar>div{position:absolute;inset:8%;border-radius:50%;overflow:hidden;background:radial-gradient(#527190,#101a2b)}
-.hud-avatar img{position:absolute;width:156%;left:-28%;top:-6%;image-rendering:pixelated}
+.hud-avatar img{position:absolute;width:118%;left:-9%;top:-12%;image-rendering:pixelated}
 .race-title{display:grid;gap:4px;text-shadow:0 1px 3px #000,0 1px 6px #000}
 .race-title b,.race-title small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:calc((100vw - var(--stats))*.5 - var(--slot)*3.2 - var(--left))}
 .race-title b{font:700 20px/1 'Barlow Condensed',sans-serif}
@@ -160,19 +155,11 @@ body:has(.pause-overlay) .fullscreen-toggle{display:none}
 .nitro-meter-hud em{display:block;height:100%;background:linear-gradient(90deg,#40c8ff,#b3fcff)}
 .nitro-active #speed,.nitro-active .nitro-meter-hud{color:#a7faff;text-shadow:0 0 12px #24d9ff}
 #score{position:absolute;left:100%;bottom:10%;font-size:1em;width:max-content;color:var(--gold);text-shadow:0 1px 3px #020c18}
-.race-control-legend{
-  position:absolute;left:var(--left);bottom:var(--bottom);
-  display:grid;grid-template-columns:auto auto;gap:6px 18px;font-size:11px;
-  text-shadow:0 1px 3px #000,0 1px 6px #000;
-}
-.race-control-legend span{display:flex;align-items:center;gap:6px}
-.race-control-legend kbd{padding:4px;min-width:21px;text-align:center;background:#0c1b2ce6;color:var(--gold);border:1px solid var(--line);border-radius:5px;font:700 12px/1 'Barlow Condensed',sans-serif}
-.driving .race-control-legend,.touch-drive{display:none}
+.touch-drive{display:none}
 @media(max-width:1120px){.race-title{display:none}}
-@media(max-width:800px){.race-control-legend{display:none}}
-@media(any-pointer:coarse),(pointer:coarse){
+@media(pointer:coarse){
   .touch-drive{display:block;position:absolute;bottom:var(--bottom);left:var(--left);right:var(--right);height:var(--stick)}
-  .race-control-legend,.race-title,.item-slot small{display:none}
+  .race-title{display:none}
   .race-interface{--slot:clamp(48px,min(8.5vw,14.5dvh),112px);--dial:clamp(177px,min(26vw,48dvh),350px)}
   .effect-time{top:calc(100% + 6px);min-width:0;width:max-content;max-width:27vw}
   .race-interface .online-info{top:calc(var(--top) + var(--slot) + 6px);max-width:27vw}
@@ -196,7 +183,8 @@ body:has(.pause-overlay) .fullscreen-toggle{display:none}
   .touch-drive button[data-touch=KeyC]{left:0;bottom:calc(var(--stick) + var(--key)*.2);width:calc(var(--key)*.91)}
   .touch-drive [data-touch=KeyS]{bottom:0;right:calc(var(--key)*3.01)}
   .touch-drive [data-touch=KeyF]{bottom:0;right:calc(var(--key)*1.8)}
-  .touch-drive [data-touch=Space]{right:calc(var(--key)*1.63);bottom:calc(var(--key)*1.26)}
+  .touch-drive [data-touch=Space]{right:calc(var(--key)*2.85);bottom:calc(var(--key)*1.26)}
+  .touch-drive [data-touch=KeyX]{right:calc(var(--key)*1.63);bottom:calc(var(--key)*1.26)}
   .touch-drive [data-touch=ShiftLeft]{right:calc(var(--key)*.18);bottom:calc(var(--key)*1.83)}
   .touch-drive button[data-touch=KeyW]{
     bottom:0;right:0;width:calc(var(--key)*1.57);font-size:max(14px,calc(var(--key)*.22));
@@ -213,7 +201,6 @@ body:has(.pause-overlay) .fullscreen-toggle{display:none}
 @media(max-width:900px){
   .item-slot:not(.has-item) span{font-size:0}
   .item-slot:not(.has-item) span:after{content:"LIVRE";font-size:10px}
-  .touch-drive button[data-touch=Space]{font-size:max(8px,calc(var(--key)*.16))}
 }
 @media(max-width:760px){
   .race-interface{--stats:clamp(210px,34vw,246px);--slot:clamp(45px,8.4vw,59px)}
@@ -247,7 +234,6 @@ body:has(.pause-overlay) .fullscreen-toggle{display:none}
   .start-count{top:34%;font-size:min(14vw,87px)}
   .speed-cluster{bottom:calc(var(--bottom) + var(--key)*2.74);border-bottom:1px solid var(--line)}
   .speed-cluster:after{display:none}
-  .race-control-legend{display:none}
 }
 @media(orientation:portrait) and (min-aspect-ratio: 47/100) and (max-aspect-ratio: 5/6){
   .race-interface{--dial:min(54vw,255px)}

@@ -21,18 +21,15 @@ export function racingDetail(scene,group,tint){
   add(new T.BoxGeometry(1.96,.15,.37),0,.89,-1.22,tint);
   add(new T.BoxGeometry(1,.5,.76),0,.91,-.15,0x1b2134);
   add(new T.BoxGeometry(1.14,.19,.65),0,1.11,-.15,tint);
-  add(new T.BoxGeometry(.82,.78,.74),0,1.72,-.24,0x2a1c1b);
   const proxy=new T.Mesh(mergeGeometries(parts),shellMaterial);
-  const head=group.userData.head.children[1].clone();
-  head.position.copy(group.userData.head.position);
-  proxy.add(head);
+  proxy.add(group.userData.distant);
   const shadow=new T.Mesh(disc,shadowMaterial);
   shadow.scale.set(1.34,1,1.77);
   proxy.visible=shadow.visible=false;
   scene.add(proxy,shadow);
   return function update(r,camera,low){
     const d=r?group.position.distanceToSquared(camera.position):Infinity;
-    const simple=r&&!r.flying&&!r.ejected&&d>(low?15:39)**2;
+    const simple=r&&!r.flying&&!r.ejected&&d>(r.edition?85:low?15:39)**2;
     proxy.visible=!!(simple&&d<(low?181:330)**2);
     if(r)group.visible=!simple;
     if(proxy.visible){

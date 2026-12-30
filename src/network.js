@@ -7,10 +7,10 @@ const clamp=(n,lo,hi)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):0;
 const round=n=>Math.round(n*1e6)/1e6;
 export function netInput(i){
   return {steer:clamp(i.steer,-1,1),accelerate:clamp(i.accelerate,0,1),brake:clamp(i.brake,0,1),
-    turbo:!!i.turbo,jump:!!i.jump,trick:!!i.trick};
+    turbo:!!i.turbo,jump:!!i.jump,drift:!!i.drift,trick:!!i.trick};
 }
 export function packRace(S,done){
-  return {clock:S.time,count:S.countdown,done,message:S.racers.map(r=>r.noticeEnd>S.time?r.notice:''),
+  return {wheels:S.racers.map(r=>Math.round((r.wheelInput||0)*100)),clock:S.time,count:S.countdown,done,message:S.racers.map(r=>r.noticeEnd>S.time?r.notice:''),
     k:S.racers.map(r=>[values.map(v=>round(r[v]||0)),flags.map(f=>!!r[f]),r.items.map(item=>items.indexOf(item)),
       r.ejected?[r.ejectionKartPosition.toArray(),r.ejectionDriverPosition.toArray()]:null]),
     c:S.crates.map(c=>round(c.respawn)),
@@ -27,6 +27,7 @@ export function readRace(S,data,pointAt,fx){
   if(message&&typeof message==='string'){S.message=message.slice(0,96);S.messageTime=.18}
   S.racers.forEach((r,i)=>{
     const [v,f,inventory,flight]=data.k[i];
+    r.wheelInput=clamp(data.wheels?.[i]/100,-1,1);
     const oldEject=r.ejected, oldShield=r.shield,oldSpin=r.spinTime;
     const from={distance:r.distance,lane:r.lane,heading:r.heading,slip:r.slip,jumpY:r.jumpY};
     values.forEach((key,j)=>r[key]=v[j]);

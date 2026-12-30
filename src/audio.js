@@ -1,4 +1,4 @@
-import {driftTier} from './handling.js';
+import {driftTier,gearFor} from './handling.js';
 
 const levels=[0,.25,.5,.75,1];
 function read(key,fallback){
@@ -113,9 +113,9 @@ export function createAudio(){
     }
     if(!countdown&&buffer&&!track)track=sound(buffer,songs,0,true);
     if(track)slew(track.amp.gain,p.ejected?.45:.88,ctx,.19);
-    const v=p.speed,throttle=p.throttle||0,skidding=p.drifting||p.spinTime>0;
+    const v=p.speed,throttle=p.throttle||0,skidding=(p.drifting&&Math.abs(p.slip)>.09)||p.spinTime>0;
     if(engine){
-      const gear=v<2.25?0:v<3.9?1:v<5.6?2:v<7.3?3:4;
+      const gear=gearFor(p)-1;
       const rpm=Math.min(2,.62+v*.166-gear*.166+throttle*.22+(p.flying?.2:0));
       slew(engine.source.playbackRate,rpm,ctx,.082);
       slew(engine.amp.gain,p.ejected?0:countdown?.16:.18+.16*throttle+.011*v,ctx);
@@ -128,7 +128,7 @@ export function createAudio(){
     const tier=driftTier(p.driftTime),jet=p.nitroActive||p.boostTime>0;
     const hit=p.ejected||p.hitTimer>0||p.spinTime>0||p.knockTime>0;
     if(tier>(previous.tier||0))pulse(600+tier*180,1480+tier*250,.24,.23);
-    if(jet&&!previous.jet||previous.tier&&p.boostTime>0&&!tier)play('jet',.58,1.13);
+    if(jet&&!previous.jet)play('jet',.58,1.13);
     if(hit&&!previous.hit)play('crash',.94);
     if(p.trickTimer>0&&!previous.trick)play('trick',.37,1.16);
     if(p.flying&&!previous.flying)pulse(180,830,.42,.17);

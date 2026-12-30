@@ -23,7 +23,7 @@ function gate({current,updater,report,play,latest=latestVersion}){
   updater.autoInstallOnAppQuit=false;
   updater.autoRunAppAfterInstall=true;
   updater.disableWebInstaller=true;
-  updater.disableDifferentialDownload=true;
+  updater.disableDifferentialDownload=false;
   updater.on('error',err=>console.warn('Falha na atualização:',err.message));
   updater.on('download-progress',p=>{
     if(state.stage==='downloading')show('downloading',{version:state.version,percent:Math.min(100,Math.round(p.percent))});
@@ -52,7 +52,7 @@ function gate({current,updater,report,play,latest=latestVersion}){
         return;
       }
       show('downloading',{version,percent:0});
-      updater.setFeedURL({provider:'generic',url:releases+'download/v'+version+'/'});
+      updater.setFeedURL({provider:'generic',useMultipleRangeRequest:false,url:releases+'download/v'+version+'/'});
       const result=await updater.checkForUpdates();
       const info=result?.updateInfo;
       if(!result?.isUpdateAvailable||info.version!==version||
@@ -61,7 +61,7 @@ function gate({current,updater,report,play,latest=latestVersion}){
       }
       await updater.downloadUpdate();
       show('installing',{version});
-      updater.quitAndInstall(false,true);
+      updater.quitAndInstall(true,true);
     }catch(err){
       console.warn(err.message);
       if(version&&action==='update')show('failed',{version});

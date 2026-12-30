@@ -2,12 +2,12 @@ import {art,atlas,glyph} from './race-art.js';
 import {createMinimap} from './minimap.js';
 
 export function mountHUD(ui,player,track,fork,mixer,togglePause){
-  const slot=i=>`<button class="item-slot medallion" id="item${i}">${art('rim')}<small></small><b></b><span></span></button>`;
+  const slot=i=>`<button class="item-slot medallion" id="item${i}">${art('rim')}<b></b><span></span></button>`;
   ui.innerHTML=`<div class="race-interface">
     ${atlas()}
     <div class="item-cluster">
       ${slot(0)}${slot(1)}
-      <div class="hud-avatar medallion"><div><img src="/images/driver-front-${player.index}.png" alt=""></div>${art('rim')}</div>
+      <div class="hud-avatar medallion"><div><img src="/riders/${player.rider}-face.webp" alt=""></div>${art('rim')}</div>
       <div class="race-title"><b></b><small></small></div>
       <div class="effect-time" id="effect-time"></div>
     </div>
@@ -38,7 +38,6 @@ export function mountHUD(ui,player,track,fork,mixer,togglePause){
       </div>
       <b id="score"></b>
     </div>
-    <div class="race-control-legend" id="race-controls"></div>
     <div class="start-count" id="count"></div>
   </div>`;
   ui.querySelector('.race-title b').textContent=player.name;
@@ -61,7 +60,6 @@ export function paintItem(el,item,button){
   el.dataset.item=item||'';el.dataset.key=button;
   el.classList.toggle('has-item',!!item);
   el.setAttribute('aria-label',button+' · '+(item||'Espaço livre'));
-  el.querySelector('small').textContent=button;
   el.querySelector('b').innerHTML=item?glyph(item):'+';
   el.querySelector('span').textContent=item||'Espaço livre';
 }

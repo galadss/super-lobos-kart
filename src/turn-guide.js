@@ -22,7 +22,10 @@ export function drawTurnGuide(ui,driver,track,reverse){
       if(Math.abs(arc)>.39)break;
     }
     if(Math.abs(arc)>.35)cue=arc>0?'❮❮  ESQUERDA':'DIREITA  ❯❯';
-    if(driver.drifting)cue='DRIFT  '+['◇ ◇ ◇','◆ ◇ ◇','◆ ◆ ◇','◆ ◆ ◆'][tier];
+    if(driver.drifting){
+      const angle=Math.round(Math.abs(driver.slip)*180/Math.PI);
+      cue=!angle?'DRIFT':(driver.slip>0?'❮ DRIFT  '+angle+'°':'DRIFT  '+angle+'° ❯');
+    }
   }
   if(prompt.textContent!==cue)prompt.textContent=cue;
   guide.hidden=!cue;

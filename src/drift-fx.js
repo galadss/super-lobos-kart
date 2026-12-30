@@ -64,11 +64,10 @@ export function driftFX(scene){
     for(const r of racers){
       const last=prev.get(r);
       const active=!r.ejected&&!r.finished&&r.drifting&&Math.abs(r.slip)>.09;
-      const released=!active&&last?.level>0&&r.boostTime>0;
-      if((!active&&!released)||camera.position.distanceToSquared(r.group.position)>10000){
+      if(!active||camera.position.distanceToSquared(r.group.position)>10000){
         prev.delete(r);continue;
       }
-      const level=released?last.level:driftTier(r.driftTime);
+      const level=driftTier(r.driftTime);
       const state=last||{level:0,wheels:[new T.Vector3(),new T.Vector3()]};
       up.set(0,1,0).applyQuaternion(r.group.quaternion);
       for(let i=0;i<2;i++){
@@ -82,14 +81,14 @@ export function driftFX(scene){
           marks.instanceMatrix.needsUpdate=true;until=2.2;
         }
         from.copy(wheel);
-        const burst=released||state.level!==level;
+        const burst=state.level!==level;
         const stream=dt*(78+57*level);
         const amount=burst?15:Math.floor(stream+Math.random());
         for(let j=0;j<amount;j++)particle(s,level,r,false,burst&&j<2);
         if(Math.random()<dt*25)particle(s,level,r,true,false);
       }
       state.level=level;
-      if(released)prev.delete(r);else prev.set(r,state);
+      prev.set(r,state);
     }
     if(until<0)marks.count=mark=0;
     let n=0;

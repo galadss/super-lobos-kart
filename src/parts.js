@@ -1,5 +1,6 @@
+import {editions,special} from './editions.js';
 export const abilities=[
-  ['Faísca roxa','Carrega o drift 35% mais rápido.'],
+  ['Faísca roxa','Evolui as faíscas do drift 35% mais rápido.'],
   ['Largada relâmpago','Começa com um Turbo no primeiro espaço.'],
   ['Pós-combustão','Recebe 35% mais velocidade extra de turbo.'],
   ['Traçado preciso','Gira 18% mais rápido sem drift.'],
@@ -26,18 +27,21 @@ const gains=[
  [[1,1,0,0,1,2],[-2,0,0,2,0,8],[4,0,0,0,0,1],[0,0,1,2,4,2],[-1,2,0,4,0,4],[3,3,0,0,-2,2],[0,-2,1,0,3,7],[0,0,0,4,2,3],[2,0,-2,1,3,4],[-1,0,1,-2,0,11]]
 ];
 export function validKit(k){
+  const fixed=editions.find(e=>e.edition===k?.[4]);
+  if(fixed)return fixed.kit.slice();
   return [0,1,2,3].map(i=>Number.isInteger(k?.[i])&&k[i]>=0&&k[i]<10?k[i]:0);
 }
 export function preset(i){
-  try{return validKit(JSON.parse(localStorage.getItem('slk.kit.'+i)))}catch{return validKit()}
+  try{return validKit(JSON.parse(localStorage.getItem('slk.kit.'+i))?.slice(0,4))}catch{return validKit()}
 }
 export function saveKit(i,kit){
   try{localStorage.setItem('slk.kit.'+i,JSON.stringify(validKit(kit)))}catch{}
 }
 export function tune(driver,index,kit){
-  const d={...driver,air:3+(index===5?1.2:0),kit:validKit(kit)};
+  const edition=special(index,kit?.[4]);
+  const d={...driver,...edition,air:3+(index===5?1.2:0),kit:edition?edition.kit.slice():validKit(Array.isArray(kit)?kit.slice(0,4):null)};
   for(const [a,key] of attributes.entries()){
-    const total=d.kit.reduce((sum,id,category)=>sum+gains[category][id][a],0);
+    const total=d.kit.slice(0,4).reduce((sum,id,category)=>sum+gains[category][id][a],0);
     d[key]=Math.min(key==='air'?6:10,Math.round(d[key]*10+total)/10);
   }
   return d;

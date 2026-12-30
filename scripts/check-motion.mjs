@@ -4,7 +4,9 @@ import {createHash} from 'node:crypto';
 import {createCircuit,TAU} from '../src/circuits.js';
 import {drivers} from '../src/drivers.js';
 import {edgeAt,inTunnel} from '../src/environment.js';
-import {manualSteer,chargeDrift,advanceHuman,angleDelta,driftTier} from '../src/handling.js';
+import {manualSteer,chargeDrift,advanceHuman,angleDelta,driftTier,applyEngine,updateDrift,gearFor} from '../src/handling.js';
+import {netInput} from '../src/network.js';
+import {tune} from '../src/parts.js';
 import {LANE_LIMIT} from '../src/road.js';
 
 const bank=new Set(),light=new Set();
@@ -68,6 +70,55 @@ assert.equal(turn({...make(),speed:1},1,200).driftTime,0);
 assert.equal(turn({...make(),scrape:.22},1,200).driftTime,0);
 assert(Math.abs(angleDelta(turn(make(),1,60,60).travel,turn(make(),1,144).travel))<.02);
 
+// Run each driver through the same controlled straight, slide and exit.
+const oldBase=[148,128,142,114,134,124,150,160,120];
+for(const [index,driver] of drivers.entries()){
+  assert(driver.max*20<oldBase[index]);
+  for(const kit of [[0,0,0,0],[1,4,2,1],[9,9,9,2]]){
+    const setup=tune(driver,index,kit);
+    const r={...make(),...setup,index,grounded:true,drifting:false,speed:setup.max,nitro:32,boostTime:0};
+    assert.equal(gearFor(r),5);
+    function run(input,seconds,nitro=false){
+      for(let k=0;k<seconds*144;k++){
+        updateDrift(r,true,false);
+        turn(r,input,1);
+        applyEngine(r,1/144,1,0,nitro);
+      }
+    }
+    run(.06,1);
+    assert(r.drifting&&r.driftSide===0&&r.turnRate===0&&r.slip===0);
+    assert(Math.abs(r.speed-.94*r.max)<.001);
+    run(1,1);
+    assert(Math.abs(r.speed-.82*r.max)<.001);
+    const cornerSpeed=r.speed;
+    run(1,.5,true);
+    assert(r.speed>cornerSpeed);
+    for(const axis of [.5,0,-.5,-1]){
+      const before=r.slip;
+      run(axis,.4);
+      assert(r.slip<before&&r.slip>.15&&r.turnRate>0&&r.driftSide===1);
+    }
+    run(1,5);
+    const {speed,nitro,boostTime}=r;
+    assert.equal(updateDrift(r,false,false),3);
+    assert.deepEqual([r.speed,r.nitro,r.boostTime],[speed,nitro,boostTime]);
+    turn(r,0,50);
+    assert(Math.abs(r.slip)<.002&&Math.abs(r.turnRate)<.002);
+    updateDrift(r,true,false);
+    turn(r,-1,35);
+    assert(r.driftSide===-1&&r.turnRate<0&&r.slip<0);
+    r.grounded=false;
+    updateDrift(r,true,false);
+    assert(!r.drifting&&!r.driftSide);
+    r.grounded=true;
+    updateDrift(r,false,false);
+    assert(!r.drifting);
+  }
+}
+assert(netInput({drift:true}).drift&&!netInput({jump:true}).drift);
+assert(netInput({jump:true}).jump&&!netInput({drift:true}).jump);
+console.log('9 pilotos × 3 kits, limites de velocidade, drift independente, nitro manual e saída sem impulso OK.');
+
 const track=createCircuit(30),road=r=>track.sample(r.distance,r.lane);
 for(const kind of [1,-1]){
   const j=track.edges.findIndex((v,i)=>i%2&&i>10&&v===kind);
@@ -77,7 +128,7 @@ for(const kind of [1,-1]){
   assert.equal(out,kind===1?0:1);
   if(kind===1)assert(r.scrape>0);
 }
-console.log('Drift, contraesterço, três cargas, '+tunnels+' túneis, '+drops+' pistas com queda e 38 arquivos de áudio OK.');
+console.log('Drift, contraesterço, três níveis de faíscas, '+tunnels+' túneis, '+drops+' pistas com queda e 38 arquivos de áudio OK.');
 import {createProgress,feat} from '../src/achievements.js';
 let saved;
 const store={getItem:()=>saved,setItem:(k,v)=>{saved=v}};

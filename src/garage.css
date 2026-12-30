@@ -68,3 +68,10 @@
  .kit-preview small{bottom:4px;left:4px}
 }
 body[data-view=garage] .fullscreen-toggle{right:3vw!important;top:2vh!important;left:auto!important}
+
+.garage aside.exclusive{grid-template-rows:minmax(0,1fr) auto}
+.exclusive .kit-list{display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto auto;justify-items:center;align-items:center;background:radial-gradient(ellipse,#123550,#061725);border:1px solid #154563;padding:8px;border-radius:8px}
+.exclusive .kit-list img{width:100%;height:100%;object-fit:contain;min-height:0;image-rendering:pixelated}
+.exclusive strong{font:italic 900 clamp(16px,4vh,38px) 'Barlow Condensed';text-transform:uppercase}
+.exclusive footer{display:flex}
+.exclusive footer button{flex:1}

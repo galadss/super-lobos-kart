@@ -57,7 +57,8 @@ export function mountControls(ui,useItem,tapped){
   </div>
   ${key('KeyC','Olhar','Olhar para trás')}
   ${key('KeyF','Manobra')}${key('ShiftLeft','Nitro')}
-  ${key('Space','Pulo · Drift','Pular, voar ou derrapar')}
+  ${key('Space','Pulo','Pular, toque duas vezes para voar')}
+  ${key('KeyX','Drift','Segure para derrapar')}
   ${key('KeyS','Freio')}${key('KeyW','Gás','Acelerar')}`;
   ui.querySelector('.race-interface').appendChild(panel);
   const stick=panel.querySelector('.steering-stick'),thumb=stick.querySelector('.stick-thumb');
@@ -68,7 +69,7 @@ export function mountControls(ui,useItem,tapped){
     el.onclick=e=>{if(!e.detail)useItem(i)};
   });
   // Capture only the steering finger. A second finger can hold the throttle
-  // while a third charges a drift. Dragging off the pad still steers.
+  // while a third holds a drift. Dragging off the pad still steers.
   function steer(e){
     if(e.pointerId!==stickPointer)return;
     const rect=stick.getBoundingClientRect(),radius=rect.width*.32;

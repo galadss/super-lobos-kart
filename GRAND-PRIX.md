@@ -22,21 +22,21 @@ As marcas laranjas avisam sobre obstáculos, e as verdes indicam rampas. As caix
 
 ## Como escolher o piloto
 
-O arranque define a saída até 40 km/h. A aceleração rege a retomada em velocidades maiores. A agilidade ajuda a mudar de faixa e a manter velocidade nas curvas. O atributo de drift acelera a carga do turbo ao segurar o pulo na aterrissagem.
+O arranque define a saída até 40 km/h. A aceleração rege a retomada em velocidades maiores. A agilidade ajuda a mudar de faixa e a manter velocidade nas curvas. O atributo de drift melhora a resposta do kart ao ajustar o ângulo da derrapagem.
 
 As velocidades abaixo são os valores básicos da seleção. O painel da oficina calcula o resultado com as quatro peças equipadas.
 
 | Piloto | Base | Habilidade | Efeito |
 | --- | ---: | --- | --- |
-| Rod | 148 km/h | Faísca roxa | Carrega o drift 35% mais rápido |
-| Clydes | 128 km/h | Largada relâmpago | Larga com um Turbo |
-| Micas | 142 km/h | Pós-combustão | Aumenta em 35% o bônus de velocidade do turbo |
-| Luiz | 114 km/h | Traçado preciso | Vira 18% mais rápido fora do drift |
-| Jeff | 134 km/h | Acrobata | Recupera 26 pontos de nitro por manobra |
-| Ale | 124 km/h | Asa livre | Ganha 1,2 s de voo |
-| Gio | 150 km/h | Blindagem | Sofre 45% menos empurrão nas colisões |
-| Zane | 160 km/h | Reserva azul | Consome 30% menos nitro |
-| Vodka | 120 km/h | Caça-caixas | Ganha 10 pontos de nitro a cada caixa |
+| Rod | 126 km/h | Faísca roxa | Evolui as faíscas do drift 35% mais rápido |
+| Clydes | 110 km/h | Largada relâmpago | Larga com um Turbo |
+| Micas | 122 km/h | Pós-combustão | Aumenta em 35% o bônus de velocidade do turbo |
+| Luiz | 96 km/h | Traçado preciso | Vira 18% mais rápido fora do drift |
+| Jeff | 114 km/h | Acrobata | Recupera 26 pontos de nitro por manobra |
+| Ale | 106 km/h | Asa livre | Ganha 1,2 s de voo |
+| Gio | 128 km/h | Blindagem | Sofre 45% menos empurrão nas colisões |
+| Zane | 138 km/h | Reserva azul | Consome 30% menos nitro |
+| Vodka | 102 km/h | Caça-caixas | Ganha 10 pontos de nitro a cada caixa |
 
 ## Trechos especiais
 

@@ -4,14 +4,23 @@ import {clampLane,LANE_LIMIT} from './road.js';
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const approach=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
 
+// Keep the tachometer and engine sound in step for every motor/driver kit.
+export function gearFor(r){
+  const ratio=r.speed/r.max;
+  return ratio<.28?1:ratio<.49?2:ratio<.7?3:ratio<.91?4:5;
+}
+
 // Shared by all nine karts. The torque at launch only matters below 40 km/h.
 // One speed unit corresponds to 20 km/h in the HUD.
 export function applyEngine(r,dt,throttle,brake,nitro,pace=1) {
   const launch=clamp((2-r.speed)/.8,0,1);
   const torque=(.44+.17*r.accel)*(1-launch)+(.28+.028*r.launch**2)*launch;
   const boost=r.boostTime>0;
-  const bendLoss=r.bend*(10.5-r.handling)*(r.drifting ? .004 : .017);
-  const limit=r.max*pace*(1-bendLoss)+(boost?2.8*(r.index===2?1.35:1):0)+(nitro?2.7:0);
+  // Tyre scrub costs 6% on entry and up to 18% at full lock.
+  // Apply propulsion bonuses separately so nitro still works mid-slide.
+  const loss=r.drifting ? .06+.12*clamp(Math.abs(r.slip||0)/.66,0,1)
+                        : r.bend*(10.5-r.handling)*.017;
+  const limit=r.max*pace*(1-loss)+(boost?2.8*(r.index===2?1.35:1):0)+(nitro?2.7:0);
   const stunned=r.knockTime>0 || r.spinTime>0;
   if(brake>0)r.speed=Math.max(0,r.speed-dt*(1.6+3*brake));
   else if(r.speed>limit)r.speed=Math.max(limit,r.speed-4.8*dt);
@@ -29,6 +38,7 @@ export function driveAI(r,track,input,dt) {
   const previous=track.sample(r.distance-track.phaseForUnits(12)).yaw;
   const curve=clamp(Math.sin(next-previous)/.116,-1,1);
   r.bend=Math.abs(curve);
+  r.roadSteer=curve;
   const grip=r.handling/10;
   const speed=Math.min(1.3,r.speed/8);
   const effective=r.spinTime>0 ? 0 : r.knockTime>0 ? .12 : 1;
@@ -54,6 +64,19 @@ export function angleDelta(a,b){
   return Math.atan2(Math.sin(a-b),Math.cos(a-b));
 }
 
+// Drift is a held action. Only a deliberate release counts for the badge.
+export function updateDrift(r,held,disabled){
+  const ready=r.grounded&&!disabled&&r.speed>=(r.drifting?1:1.6);
+  const released=r.drifting&&ready&&!held;
+  const tier=released?driftTier(r.driftTime):0;
+  if(!r.drifting||!ready||!held){
+    r.driftSide=0;
+    r.driftTime=0;
+  }
+  r.drifting=ready&&!!held;
+  return tier;
+}
+
 // The velocity vector only turns through steering and tyre slip. The curve
 // is a coordinate system for progress, surface sampling and road boundaries.
 export function manualSteer(r,input,dt,road){
@@ -65,26 +88,31 @@ export function manualSteer(r,input,dt,road){
   // In a slide the rear tyres lose lateral grip. The front axle steers
   // the path, the body rotates into the bend faster than the velocity.
   // Positive input is left in the game's XZ coordinate system.
-  if(r.drifting&&!r.driftSide&&Math.abs(input)>.18)r.driftSide=Math.sign(input);
+  if(r.drifting&&!r.driftSide&&Math.abs(input)>.12){
+    r.driftSide=Math.sign(input);
+    // Do not carry an opposite yaw rate into a newly locked slide.
+    if(r.turnRate*r.driftSide<0)r.turnRate=0;
+  }
   if(!r.drifting)r.driftSide=0;
   const side=r.driftSide||0;
   let target=input*maxRate*(r.index===3?1.18:1)*Math.min(1,r.speed*.86);
-  if(r.shortHop)target*=.45;
+  if(r.drifting&&!side)target=0;
   let slipTarget=0;
   if(side){
     // Countersteering unloads the front axle without swapping the tail.
     const into=clamp(input*side,-1,1);
-    const traction=clamp((r.speed-2)/2,0,1);
-    // With no stick input a slide has a predictable ~58 unit radius.
-    // Scale yaw rate with wheel speed (omega = v/R), capped by grip.
+    // The stick adjusts curvature, never the sign. Even at full counter-
+    // steer the nose stays turned in. Scale yaw rate by speed (omega = v/R).
     const skill=.90+.016*r.drift;
-    const curvature=into>0?1+.78*into:1+.938*into;
-    target=side*Math.min(2.2+.45*grip,r.speed*.168*skill*curvature)*traction;
-    slipTarget=side*(.425+.22*into)*traction;
+    const curvature=into>0?1+.9*into:1+.75*into;
+    // A short gear and a slower kart must still be able to take a hairpin.
+    const arcRate=Math.max(r.speed*.18,Math.min(r.speed*.24,.94));
+    target=side*Math.min(2.2+.45*grip,arcRate*skill*curvature);
+    slipTarget=side*(.41+.25*into);
   }
-  r.turnRate=approach(r.turnRate,target*canSteer,side?6+grip*4:input===0?23:10+grip*5,dt);
+  r.turnRate=approach(r.turnRate,target*canSteer,side?9+grip*5:target===0?25:10+grip*5,dt);
   r.travel=angleDelta(r.travel+r.turnRate*dt,0);
-  r.slip=approach(r.slip||0,slipTarget,side?11:14,dt);
+  r.slip=approach(r.slip||0,slipTarget,side?10+r.drift*.55:19,dt);
   r.bearing=angleDelta(r.travel+r.slip,0);
   r.heading=angleDelta(r.bearing,road.yaw);
   r.bend=Math.min(1,Math.abs(r.turnRate));

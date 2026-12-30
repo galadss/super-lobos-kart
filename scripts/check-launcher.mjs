@@ -22,17 +22,18 @@ await assert.rejects(latestVersion(redirect(release+'tag/v2.7.3/xyz')));
 await assert.rejects(latestVersion(redirect('https://example.com/tag/v2.7.3')));
 let current='1.1.0',remote=current,opened=0,installed=0,downloaded=0,metadataOK=false;
 const updater=Object.assign(new EventEmitter(),{
- setFeedURL(feed){assert.equal(feed.url,release+'download/v'+remote+'/')},
+ setFeedURL(feed){assert.equal(feed.url,release+'download/v'+remote+'/');assert.equal(feed.useMultipleRangeRequest,false)},
  async checkForUpdates(){return {isUpdateAvailable:true,updateInfo:{
   version:remote,files:[{url:'Super-Lobos-Kart-Setup.exe',sha512:metadataOK?'mock':null}]}}},
  async downloadUpdate(){downloaded++;this.emit('download-progress',{percent:43})},
- quitAndInstall(){installed++}
+ quitAndInstall(silent,reopen){assert(silent&&reopen);installed++}
 });
 const states=[];
 let checks=0;
 const make=()=>gate({current,updater,play:async()=>opened++,report:s=>states.push(s.stage),
   latest:async()=>{checks++;if(!remote)throw Error('Conexão indisponível simulada');return remote}});
 const initial=make();
+assert.equal(updater.disableDifferentialDownload,false);
 assert.equal(initial.state.stage,'idle');
 assert.equal(checks,0);
 await Promise.all([initial.run('play'),initial.run('play')]);

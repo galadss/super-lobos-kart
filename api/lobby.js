@@ -136,10 +136,18 @@ async function persist(request) {
     const data = current ? await new Response(current.stream).json() : {rooms:[]};
     const {body,write} = transact(data,request);
     if (!write) return body;
+    // A compressed GET may expose a weak ETag. If-Match needs the strong
+    // storage revision. Retry the whole transaction if HEAD saw a newer one.
+    let revision=current?.blob.etag;
+    if(revision?.startsWith('W/')){
+      const metadata=await blob.head(PATH);
+      if(metadata.etag!==revision.slice(2))continue;
+      revision=metadata.etag;
+    }
     try {
       await blob.put(PATH,JSON.stringify(data),{
         access:'private', addRandomSuffix:false, contentType:'application/json',
-        allowOverwrite:!!current, ifMatch:current?.blob.etag
+        allowOverwrite:!!current, ifMatch:revision
       });
       return body;
     } catch (error) {

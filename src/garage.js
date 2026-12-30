@@ -1,3 +1,5 @@
+import {dress,faceCamera} from './rider.js';
+import {riderId} from './editions.js';
 import * as THREE from 'three';
 import {abilities,categories,partNames,attributes,labels,tune,preset,saveKit,summary} from './parts.js';
 import {fitKit,deployWings} from './kart-kit.js';
@@ -30,7 +32,7 @@ export function makeGarage(ui,renderer,world,drivers,groups){
     fitKit(group,driver.color,kit);
     deployWings(group,category===3?1:.2);
     const d=tune(driver,index,kit);
-    ui.querySelector('.kit-list').innerHTML=partNames[category].map((name,i)=>
+    if(!driver.edition)ui.querySelector('.kit-list').innerHTML=partNames[category].map((name,i)=>
       '<button data-index="'+i+'" aria-pressed="'+(kit[category]===i)+'"><span>'+String(i+1).padStart(2,'0')+'</span><div><b>'+name+'</b><small>'+summary(category,i)+'</small></div></button>').join('');
     ui.querySelectorAll('[data-category]').forEach((e,c)=>{
       e.setAttribute('aria-pressed',c===category);e.querySelector('small').textContent=partNames[c][kit[c]];
@@ -40,16 +42,17 @@ export function makeGarage(ui,renderer,world,drivers,groups){
       const percent=d[key]/(key==='air'?6:10)*100;
       return '<div><label>'+labels[i]+'</label><strong>'+metric(key,d[key])+'</strong><em style="--amount:'+percent+'%;--base:'+Math.min(percent,base/(key==='air'?6:10)*100)+'%"></em></div>';
     }).join('');
-    ui.querySelector('.kit-title').textContent=partNames[category][kit[category]];
+    ui.querySelector('.kit-title').textContent=driver.kart||partNames[category][kit[category]];
   }
   function change(i){
     category=(i+4)%4;
     goal=angles[category];idle=0;update();
   }
-  function open(i,done,back,online=false){
+  function open(i,done,back,online=false,variant){
     close();
-    index=i;driver=drivers[i];kit=preset(i);group=groups[i];
-    confirm=done;cancel=back;category=0;angle=goal=angles[0];idle=0;
+    index=i;driver={...drivers[i],...variant};kit=variant?variant.kit.slice():preset(i);group=groups[i];
+    dress(group,riderId(index,variant?.edition));
+    confirm=done;cancel=back;category=0;angle=goal=variant ? .69 : angles[0];idle=0;
     studio.add(group);group.visible=true;group.position.set(0,0,0);group.rotation.set(0,0,0);
     group.userData.body.material.emissiveIntensity=0;
     ui.innerHTML=`<main class="garage" style="--pilot:${driver.color}">
@@ -61,6 +64,12 @@ export function makeGarage(ui,renderer,world,drivers,groups){
       <section class="kit-list"></section>
       <footer><button data-shop="reset">Restaurar</button><button data-shop="go">${online?'Pronto':'Largar'}　 →</button></footer></aside>
     </main>`;
+    if(variant){
+      ui.querySelector('.garage nav').remove();
+      ui.querySelector('[data-shop=reset]').remove();
+      ui.querySelector('.garage aside').classList.add('exclusive');
+      ui.querySelector('.kit-list').innerHTML=`<img src="/riders/${variant.id}-card.webp" alt=""><strong>${variant.kart}</strong><small>Kart exclusivo · Peças fixas</small>`;
+    }
     preview=ui.querySelector('.kit-preview');
     preview.onpointerdown=e=>{drag=e.clientX;preview.setPointerCapture(e.pointerId)};
     preview.onpointermove=e=>{if(drag==null)return;angle=goal=angle+(e.clientX-drag)*.013;drag=e.clientX;idle=0};
@@ -76,7 +85,7 @@ export function makeGarage(ui,renderer,world,drivers,groups){
     };
     update();
   }
-  function accept(){if(!group)return;saveKit(index,kit);confirm(kit.slice())}
+  function accept(){if(!group)return;if(!driver.edition)saveKit(index,kit);confirm(kit.slice())}
   function close(){
     if(!group)return;
     world.add(group);group.visible=false;group=null;preview=null;drag=null;
@@ -94,12 +103,13 @@ export function makeGarage(ui,renderer,world,drivers,groups){
     cam.position.set(radius*Math.sin(angle),.83+radius*.43,radius*Math.cos(angle));
     cam.lookAt(0,.85,0);
     group.userData.driver.visible=true;
-    group.userData.head.rotation.set(0,0,0);group.userData.head.position.x=0;
+    faceCamera(group.userData.driver,cam);
+    group.userData.controls.pose(group.userData.driver,0,dt);
     const vp=[rect.left,innerHeight-rect.bottom,rect.width,rect.height];
     renderer.setScissor(...vp);renderer.setScissorTest(true);renderer.setViewport(...vp);
     renderer.render(studio,cam);
     renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);
   }
-  function move(x,y){if(x)change(category+x);if(y){kit[category]=(kit[category]+y+10)%10;update()}}
+  function move(x,y){if(driver.edition){goal+=x*.55;idle=0;return}if(x)change(category+x);if(y){kit[category]=(kit[category]+y+10)%10;update()}}
   return {open,close,draw,move,accept,back:()=>cancel()};
 }

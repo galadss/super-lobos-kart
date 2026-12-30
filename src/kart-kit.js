@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {specialBody} from './special-karts.js';
+import {editions} from './editions.js';
 import {validKit} from './parts.js';
 
 const pi=Math.PI;
@@ -133,6 +135,23 @@ export function fitKit(group,color,choices){
   const kit=validKit(choices);
   const data=group.userData;
   if(!data.sections)data.sections=[];
+  if(!data.stock){
+    data.stock=group.children.filter(m=>m!==data.driver&&m!==data.controls?.group);
+    data.stockBody=data.body;
+  }
+  const special=editions[kit[4]-1];
+  if(data.signature)data.signature.visible=!!special;
+  data.stock.forEach(m=>m.visible=!special);
+  data.sections.forEach(part=>part.meshes.forEach(m=>m.visible=!special));
+  if(special){
+    if(!data.signature){
+      data.signature=specialBody(builder(special.color),special);
+      group.add(data.signature);
+    }
+    data.body=data.signature;
+    return;
+  }
+  data.body=data.stockBody;
   kit.forEach((id,cat)=>{
     const old=data.sections[cat];
     if(old?.id===id)return;

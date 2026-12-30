@@ -1,8 +1,9 @@
+import {cockpit} from './steering.js';
 import {racingDetail} from './race-lod.js';
-import {makeDriver} from './drivers3d.js';
+import {riderPlane,dress,faceCamera} from './rider.js';
+import {special,editions,riderId} from './editions.js';
 import {atmosphere} from './lighting.js';
 import {edgeAt,inTunnel} from './environment.js';
-import {chargeDrift,driftTier} from './handling.js';
 import * as THREE from 'three';
 import {TAU, createCircuit, METERS_PER_UNIT} from './circuits.js';
 import {KART_WIDTH, KART_LENGTH, LANE_CENTERS, gridSlot, drawGrid, clampLane} from './road.js';
@@ -30,7 +31,7 @@ fullscreenButton.addEventListener('click',async()=>{try{if(document.fullscreenEl
 const clamp=THREE.MathUtils.clamp,mix=THREE.MathUtils.lerp;
 import {drivers,driverSelection} from './drivers.js';
 import {createPowerFX} from './power-fx.js';
-import {applyEngine,driveAI,manualSteer,advanceHuman} from './handling.js';
+import {applyEngine,driveAI,manualSteer,advanceHuman,updateDrift,chargeDrift,gearFor} from './handling.js';
 import './driver-stats.css';
 import {playerName,bindProfile,mountControls,touch,resetTouch} from './player-ui.js';
 import './mobile.css';
@@ -43,7 +44,7 @@ import {drawTurnGuide} from './turn-guide.js';
 import {createLobby} from './lobby.js';
 import {packRace,readRace,netInput,interpolatePack} from './network.js';
 import {createAudio} from './audio.js';
-import {createProgress,feat,guide} from './achievements.js';
+import {createProgress,feat,guide,trophies} from './achievements.js';
 import './achievements.css';
 import {mountHUD,paintItem} from './race-hud.js';
 import './race-hud.css';
@@ -52,8 +53,8 @@ const mixer=createAudio();
 const S={gpIndex:0,circuitIndex:0,championship:false,round:0,cupScores:[],view:'home',selected:4,racers:[],crates:[],hazards:[],ramps:[],obstacles:[],secret:null,particles:null,paused:false,countdown:3,time:0,nitro:26,score:0,message:'',messageTime:0,lookBack:false,settings:{shake:true,snow:true},padFamily:'keyboard',padName:'',padIndex:-1,oldButtons:[],focus:0,repeat:0,optionReturn:'home'};
 const remotes=new Map();
 let netClock=0, pendingItems=0, spectator=false;
-const lobby=createLobby({ui,drivers,onBack:renderHome,
-  onGarage(slot,submit){openGarage(slot,kit=>{setView('lobby');submit(kit)},goOnline,true)},
+const lobby=createLobby({ui,drivers,unlocked:progress.unlocked,onBack:renderHome,
+  onGarage(slot,submit,edition){openGarage(slot,kit=>{setView('lobby');submit(kit)},goOnline,true,edition)},
   onStart({trackIndex,players,slot}){
     remotes.clear();pendingItems=0;netClock=0;spectator=slot===null;
     S.championship=false;S.selected=slot??players[0].slot;
@@ -173,32 +174,34 @@ function makeKart(d,i){
  box(g,0,.53,-.28,.73,.13,.82,dark);
  box(g,0,.82,-.65,.68,.65,.18,mat('#1a2635',.5));
  for(const side of [-1,1])box(g,side*.39,.69,-.3,.12,.25,.62,frame);
- kartRod(g,[0,.66,.15],[0,.99,.57],.045,frame);
- const steering=new THREE.Mesh(new THREE.TorusGeometry(.29,.045,8,20),trim);steering.position.set(0,1.01,.58);steering.castShadow=true;g.add(steering);
- kartRod(g,[0,1.01,.58],[0,.77,.58],.035,frame);
- for(let spoke=0;spoke<3;spoke++){const a=spoke*Math.PI*2/3;kartRod(g,[0,1.01,.58],[Math.cos(a)*.24,1.01+Math.sin(a)*.24,.58],.022,frame)}
+ kartRod(g,[0,.64,.67],[0,1.085,.37],.045,frame);
  // Front bumper, pedals, and race-number panel.
  kartTube(g,[[-.77,.35,1.2],[-.85,.35,1.48],[-.48,.36,1.62],[0,.36,1.66],[.48,.36,1.62],[.85,.35,1.48],[.77,.35,1.2]],.075,trim);
  box(g,-.17,.45,.91,.18,.055,.27,frame);box(g,.17,.45,.91,.18,.055,.27,frame);
  const numberCanvas=document.createElement('canvas');numberCanvas.width=128;numberCanvas.height=128;const numberCtx=numberCanvas.getContext('2d');numberCtx.fillStyle='#ecf6ff';numberCtx.fillRect(0,0,128,128);numberCtx.fillStyle='#122338';numberCtx.font='bold italic 88px sans-serif';numberCtx.textAlign='center';numberCtx.textBaseline='middle';numberCtx.fillText(String(i+1).padStart(2,'0'),64,68);const numberMap=new THREE.CanvasTexture(numberCanvas);numberMap.colorSpace=THREE.SRGBColorSpace;const numberPlate=new THREE.Mesh(new THREE.PlaneGeometry(.42,.42),mat('#ffffff',.4,{map:numberMap}));numberPlate.rotation.x=-Math.PI/2+Math.atan(.16);numberPlate.position.set(0,.72-(1.08-.55)*.16+.045,1.08);g.add(numberPlate);
- const driver=makeDriver(i,d.color);
+ const driver=riderPlane();
  g.userData.body=batchKartMeshes(g,body);
- g.userData.driver=driver;g.userData.head=driver.getObjectByName('head');
- const thrown=new THREE.Group(),twin=driver.clone();
- twin.position.y=-1.12;thrown.add(twin);thrown.visible=false;
+ g.userData.driver=driver;g.userData.distant=riderPlane();
+ const thrown=new THREE.Group(),twin=riderPlane(true);
+ thrown.add(twin);thrown.visible=false;
  g.userData.ejectedSprite=thrown;
- g.add(driver);scene.add(g,thrown);return g
+ g.userData.controls=cockpit(drivers[i].color);
+ g.add(driver,g.userData.controls.group);scene.add(g,thrown);return g
 }
 const kartGroups=drivers.map(makeKart);
 const details=kartGroups.map((g,i)=>racingDetail(scene,g,drivers[i].color));
 const garage=makeGarage(ui,renderer,scene,drivers,kartGroups);
-function openGarage(i,done=startRace,back=renderCharacters,online=false){
+function openGarage(i,done=startRace,back=renderCharacters,online=false,edition=S.edition){
+  const variant=special(i,edition);
+  if(variant&&!progress.unlocked(variant))return;
   setView('garage');
-  garage.open(i,done,back,online);
+  garage.open(i,done,back,online,variant);
 }
 function createRacer(i,ai){
-  const kit=ai?[i,(i*3)%10,(i*7)%10,(i*9)%10]:lobby.active?lobby.players.find(p=>p.slot===i)?.kit:preset(i);
+  const kit=ai?[i,(i*3)%10,(i*7)%10,(i*9)%10]:lobby.active?lobby.players.find(p=>p.slot===i)?.kit:special(i,S.edition)?.kit||preset(i);
   const d=tune(drivers[i],i,kit);
+  d.rider=riderId(i,d.edition);
+  dress(kartGroups[i],d.rider);
   fitKit(kartGroups[i],d.color,d.kit);
   const slot=S.grid[i];
   const {lane,offset} = gridSlot(slot);
@@ -207,7 +210,7 @@ function createRacer(i,ai){
     speed:0, lane, targetLane:lane, steerSpeed:0, pushSpeed:0, nextDecision:.85+slot*.03,
     jumpY:0, verticalVelocity:0, grounded:true, jumpCharge:0, airTime:0,
     jumpHeldLast:false, trickHeldLast:false, trickTimer:0, drifting:false, driftTime:0,
-    bearing:null, travel:null, slip:0, driftSide:0, canDrift:false, scrape:0, score:0,nitro:26,
+    bearing:null, travel:null, slip:0, driftSide:0, scrape:0, score:0,nitro:26,
     boostTime:0, nitroActive:false, shield:0, contactUntil:new Float32Array(drivers.length),
     knockTime:0, knockSource:null, slideYaw:0, turnRate:0, heading:0, spin:0, spinTime:0,
     trackHitCooldown:0, rampCooldown:0, shortcut:false, hitTimer:0, recovery:0,
@@ -241,9 +244,6 @@ function placeRacer(r){
   r.group.rotateY(yaw-p.yaw);
   if(r.trickTimer>0)r.group.rotateX(r.trickTimer/.56*TAU);
   r.group.userData.driver.visible=true;r.group.userData.ejectedSprite.visible=false;
-  const lean=clamp(r.slip,-.55,.55);
-  r.group.userData.head.rotation.set(pitch*.012,-lean*.35,-lean*.29);
-  r.group.userData.head.position.x=.11*lean;
   r.group.userData.body.material.emissive.set(r.shield>0?'#2fe8ff':'#000000');r.group.userData.body.material.emissiveIntensity=r.shield>0?.75:0;
 }
 function ejectRacer(r,side=1){
@@ -252,7 +252,7 @@ function ejectRacer(r,side=1){
   if(edge>0)return false;
   r.falling=edge<0;
   const p=racerPoint(r),out=new THREE.Vector3(Math.cos(p.yaw)*side,0,-Math.sin(p.yaw)*side),forward=new THREE.Vector3(Math.sin(p.yaw),0,Math.cos(p.yaw));
-  r.travel=r.bearing=null;r.heading=0;r.canDrift=false;r.slip=r.driftSide=0;
+  r.travel=r.bearing=null;r.heading=0;r.slip=r.driftSide=0;
   r.ejected=true;r.flying=false;r.ejectionTimer=1.18;r.ejectionSide=side;r.ejectionSpin=0;r.ejectionGround=p.y;
   r.knockSource=null; r.knockTime=0; r.spinTime=0; r.spin=0;
   r.turnRate=0; r.heading=0; r.slideYaw=0; r.boostTime=0; r.nitroActive=false;
@@ -386,13 +386,30 @@ function readPad(dt){
   }
   return{pad,just,x};
 }
+const touchScreen=matchMedia('(pointer:coarse)');
+function controlRows(){
+ const f=S.padName?families[S.padFamily]:null;
+ const mobile=!f&&touchScreen.matches;
+ const jump=f?.south||(mobile?'Pulo':'Espaço');
+ return [
+  ['ACELERAR',f?.rt||(mobile?'Gás':'W / ↑')],
+  ['FREAR',f?.lt||(mobile?'Freio':'S / ↓')],
+  ['TURBO NITRO',f?.rb||(mobile?'Nitro':'Shift')],
+  ['OLHAR PARA TRÁS',f?.north||(mobile?'Olhar':'C')],
+  ['PULO / VOO',jump+' / toque duplo'],
+  ['MANOBRA NO AR',f?.west||(mobile?'Manobra':'F')],
+  ['DRIFT','Segure '+(f?.lb||(mobile?'Drift':'X'))],
+  ['ITENS',f?f.l3+' / '+f.r3:mobile?'Toque no poder':'Q / E']
+ ];
+}
 function refreshController(){
- document.querySelectorAll('.controller-status').forEach(e=>e.textContent=S.padName?'🎮 '+S.padName+' CONECTADO':'⌨ TECLADO');
- if(S.view==='race'){raceControls();itemsHUD()}
+ const device=S.padName?'🎮 '+S.padName+' CONECTADO':touchScreen.matches?'TOQUE':'⌨ TECLADO';
+ document.querySelectorAll('.controller-status').forEach(e=>e.textContent=device);
+ if(S.view==='race'){itemsHUD()}
  const f=S.padName?families[S.padFamily]:null;
  if(S.view==='options'){
-  const values=f?[f.rt,f.lt,f.rb,f.north,f.south+' (segure para carregar)',f.west,'SEGURE '+f.south+' AO ATERRISSAR',f.l3+' / '+f.r3]:['W / ↑','S / ↓ — desacelera gradualmente','SHIFT','C (segure)','ESPAÇO (segure para carregar)','F','ESPAÇO + direção ao pousar','Q / E'];
-  document.querySelectorAll('.setting-row span').forEach((e,i)=>{if(values[i])e.textContent=values[i]});
+  const rows=controlRows();
+  document.querySelectorAll('.setting-row span').forEach((e,i)=>e.textContent=rows[i][1]);
  }
  if(S.view==='home'){
   const footer=document.querySelector('.footer-controls');
@@ -413,7 +430,7 @@ function setView(v){
 function option(action,title,detail,num,cls=''){return'<button class="menu-option '+cls+'" data-action="'+action+'"><span class="option-index">'+num+'</span><span class="option-copy"><b>'+title+'</b><small>'+detail+'</small></span><span class="option-arrow">↗</span></button>'}
 function bind(){
   ui.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>act(b.dataset.action)));
-  ui.querySelectorAll('[data-pilot]').forEach(b=>b.addEventListener('click',()=>{S.selected=Number(b.dataset.pilot);renderCharacters()}));
+  ui.querySelectorAll('[data-pilot]').forEach(b=>b.addEventListener('click',()=>{S.pick=Number(b.dataset.pilot);S.previewEdition=Number(b.dataset.edition);renderCharacters()}));
   ui.querySelectorAll('[data-gp]').forEach(b=>b.addEventListener('click',()=>{setCircuit(Number(b.dataset.gp)*4);S.championship=false;renderCourse()}));
   ui.querySelectorAll('[data-circuit]').forEach(b=>b.addEventListener('click',()=>{S.championship=false;setCircuit(Number(b.dataset.circuit));renderCharacters()}));
   focusStyle()
@@ -428,7 +445,17 @@ function act(a){
   else if(a==='back-options'){S.optionReturn==='pause'?(renderRaceHUD(),renderPause()):renderHome()}
   else if(a==='start-cup'){S.championship=true;S.cupScores=drivers.map(()=>0);setCircuit(S.gpIndex*4);S.round=0;renderCharacters()}
   else if(a==='next-round'){setCircuit(S.gpIndex*4+S.round+1);startRace()}
-  else if(a==='launch')openGarage(S.selected);
+  else if(a==='editions'){
+    if(S.previewEdition){S.previewEdition=0;S.pick=S.selected}
+    else{S.previewEdition=1;S.pick=editions[0].slot}
+    renderCharacters();
+  }
+  else if(a==='launch'){
+    const variant=special(S.pick,S.previewEdition);
+    if(variant&&!progress.unlocked(variant))return;
+    S.selected=S.pick;S.edition=S.previewEdition;
+    openGarage(S.selected);
+  }
   else if(a==='return-gp')renderGrandPrix();
   else if(a==='return-course'||a==='results-course'||a==='exit'){S.championship=false;renderCourse()}
   else if(a==='home')renderHome();
@@ -494,11 +521,12 @@ function renderHome(){
 function renderGrandPrix(){setView('course');S.focus=0;ui.innerHTML=grandPrixMarkup();bind();refreshController()}
 function renderCourse(){setView('course');S.focus=0;ui.innerHTML=courseMarkup(S.gpIndex);bind();refreshController()}
 function renderCharacters(){
-  setView('characters');S.focus=S.selected;
-  ui.innerHTML=driverSelection(S.selected,currentTrack.name);
+  S.pick??=S.selected;S.previewEdition??=0;
+  setView('characters');S.focus=S.previewEdition||S.pick+1;
+  ui.innerHTML=driverSelection(S.pick,currentTrack.name,S.previewEdition,progress.unlocked);
   bind();refreshController();
 }
-function renderOptions(){const f=S.padName?families[S.padFamily]:null,rows=f?[['ACELERAR',f.rt],['FREAR',f.lt],['TURBO NITRO',f.rb],['OLHAR PARA TRÁS',f.north],['PULO / VOO',f.south+' / 2× '+f.south],['MANOBRA NO AR',f.west],['DRIFT','SEGURE '+f.south+' AO ATERRISSAR'],['ITENS',f.l3+' / '+f.r3]]:[['ACELERAR','W / ↑'],['FREAR','S / ↓ — desacelera gradualmente'],['TURBO NITRO','SHIFT'],['OLHAR PARA TRÁS','C (segure)'],['PULO / VOO','ESPAÇO (segure) / 2× ESPAÇO'],['MANOBRA NO AR','F'],['DRIFT','ESPAÇO + direção ao pousar'],['ITENS','Q / E']];setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração de câmera</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><p class="settings-note">Drift · Pule virando e mantenha o pulo. Vire para dentro para fechar a curva ou para fora para abrir. Solte o pulo para usar o turbo.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
+function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração de câmera</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
 let minimap;
 function renderRaceHUD(){
   setView('race');
@@ -510,19 +538,11 @@ function renderRaceHUD(){
     ui.querySelector('.race-interface').appendChild(status);
     if(spectator){
       ui.querySelector('.touch-drive').remove();
-      ui.querySelector('#race-controls').remove();
       ui.querySelector('#minimap').setAttribute('aria-label','A seta vermelha indica o kart acompanhado. Os pontos são os adversários próximos.');
       ui.querySelectorAll('.item-slot').forEach(button=>button.disabled=true);
     }
   }
-  raceControls();itemsHUD();updateReadouts(player);
-}
-function raceControls(){
-  const el=ui.querySelector('#race-controls');if(!el)return;
-  const f=S.padName?families[S.padFamily]:null;
-  const codes=f?[f.rt,f.lt,f.rb,f.north,f.south,f.west]:['W','S','Shift','C','Espaço','F'];
-  const actions=['Gás','Freio','Nitro','Olhar','Pulo / Drift','Manobra'];
-  el.innerHTML=actions.map((name,i)=>'<span><kbd>'+codes[i]+'</kbd>'+name+'</span>').join('');
+  itemsHUD();updateReadouts(player);
 }
 function renderPause(){S.paused=true;const o=document.createElement('div');o.className='pause-overlay';o.id='pause-overlay';o.innerHTML='<section class="pause-card"><div class="eyebrow">CORRIDA PAUSADA</div><h1>Respira, piloto.</h1><button class="primary-cta" data-action="resume">CONTINUAR <span>→</span></button><button class="pause-action" data-action="restart">↻　RECOMEÇAR CORRIDA</button><button class="pause-action" data-action="options">⚙　OPÇÕES</button><button class="pause-action" data-action="exit">←　SAIR PARA PERCURSOS</button></section>';ui.appendChild(o);o.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>act(b.dataset.action));S.focus=0;focusStyle()}
 function renderResults(){
@@ -532,19 +552,21 @@ function renderResults(){
   if(S.championship)results.forEach((r,i)=>S.cupScores[r.index]+=points[i]);
   const finalCup=S.championship&&S.round===3;
   const order=finalCup?[...results].sort((a,b)=>S.cupScores[b.index]-S.cupScores[a.index]||results.indexOf(a)-results.indexOf(b)):results;
-  const top=order.slice(0,3),step=(r,n)=>'<div class="podium-step step-'+n+'"><img class="winning-kart" src="/images/portrait-'+r.index+'.webp" alt=""><span class="medal">'+['','🥇','🥈','🥉'][n]+'</span><b>'+r.name+'</b><small>'+(finalCup?S.cupScores[r.index]+' PONTOS':r.finished?formatTime(r.finishTime):'VOLTA '+clamp(Math.floor(r.distance/TAU)+1,1,3))+'</small><strong>'+n+'</strong></div>';
-  if(!spectator)progress.finish(S.racers[S.selected],S.circuitIndex,S.online,
+  const top=order.slice(0,3),step=(r,n)=>'<div class="podium-step step-'+n+'"><img class="winning-kart" src="/riders/'+r.rider+'-card.webp" alt=""><span class="medal">'+['','🥇','🥈','🥉'][n]+'</span><b>'+r.name+'</b><small>'+(finalCup?S.cupScores[r.index]+' PONTOS':r.finished?formatTime(r.finishTime):'VOLTA '+clamp(Math.floor(r.distance/TAU)+1,1,3))+'</small><strong>'+n+'</strong></div>';
+  const earned=spectator?[]:progress.finish(S.racers[S.selected],S.circuitIndex,S.online,
     results[0].index===S.selected,finalCup&&order[0].index===S.selected);
   const next=S.championship&&!finalCup;
   S.resultsDelay=!S.online&&!next?12:0;
   S.focus=0;
   ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>RESULTADO</small></b></div></div><main class="panel result-panel"><div class="eyebrow">'+(finalCup?'CLASSIFICAÇÃO FINAL':currentTrack.name.toUpperCase())+'　 /　 '+(S.championship?'GRAND PRIX':'CORRIDA')+'</div><h1>'+(finalCup?'Pódio do Grand Prix.':'A matilha chegou.')+'</h1><p class="panel-lede">'+(top[0].index===S.selected?'Você conquistou o topo.':'A próxima volta é sua.')+'</p><div class="podium">'+step(top[1],2)+step(top[0],1)+step(top[2],3)+'</div><div class="result-summary"><span>TEMPO FINAL <b>'+formatTime(S.time)+'</b></span><span>'+(S.championship?'SEUS PONTOS':'PONTOS DE AÇÃO')+' <b>'+(S.championship?S.cupScores[S.selected]:S.score)+'</b></span></div><button class="primary-cta" data-action="'+(next?'next-round':'results-course')+'">'+(S.online?'VOLTAR ÀS SALAS':next?'PRÓXIMA ETAPA':'VOLTAR AOS PERCURSOS')+' <span id="return-time">→</span></button></main>';
+  const rewards=editions.filter(e=>earned.includes(trophies[e.trophy][0]));
+  if(rewards.length)ui.querySelector('.result-panel .panel-lede').textContent='Desbloqueio • '+rewards.map(e=>e.name).join(' e ');
   bind();refreshController()
 }
 function formatTime(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0')}
 function focusTargets(){
   if(S.view==='achievements'||S.view==='guide')return [...ui.querySelectorAll('.back-link')];
-  return [...ui.querySelectorAll('.menu-option:not(.locked-option),.quick-launch,.driver-card,.primary-cta,.gp-card,.circuit-card,.setting-toggle,.pause-action')];
+  return [...ui.querySelectorAll('.menu-option:not(.locked-option),.quick-launch,.edition-tab,.driver-card,.primary-cta,.gp-card,.circuit-card,.setting-toggle,.pause-action')];
 }
 function moveFocus(n){
   const a=focusTargets();
@@ -562,7 +584,7 @@ function activateFocus(){
   const selected=a[S.focus];
   selected?.click();
   if(selected?.hasAttribute('data-pilot')){
-    S.focus=drivers.length;
+    S.focus=Math.max(0,focusTargets().findIndex(el=>el.dataset.action==='launch'));
     focusStyle();
   }
 }
@@ -692,7 +714,7 @@ function showEffects(p){
   if(meter){
     meter.style.setProperty('--energy',100*p.stamina/p.air+'%');
     meter.classList.toggle('active',p.flying);
-    setText('.flight-meter span',p.flying?'VOO '+sec(p.stamina):p.stamina<.55?'RECARGA':'VOO · 2×');
+    setText('.flight-meter span',p.flying?'VOO '+sec(p.stamina):p.stamina<.55?'RECARGA':'VOO');
   }
   if(p.reserve)active.push('▣ '+p.reserve+' EM RESERVA');
   if(p.shield>0)active.push('LOBINHO '+sec(p.shield));
@@ -700,7 +722,6 @@ function showEffects(p){
   if(p.recovery>0)active.push('PROTEÇÃO '+sec(p.recovery));
   setText('#effect-time',active.join('   ·   '));
   setText('#score',p.score ? p.score+' PTS' : '');
-  ui.querySelector('.race-interface')?.classList.toggle('driving',S.time>6);
 }
 function toast(text){
   ui.querySelector('.club-notice')?.remove();
@@ -714,18 +735,6 @@ function awardItem(r,item){
   if(!item){r.feats|=feat.cargo;tell(r,'CAIXA NA TRASEIRA   •   '+r.reserve+' EM RESERVA',1.05);return}
   if(!(r.noticeEnd>S.time))tell(r,item.toUpperCase()+' COLETADO',.78);
   if(r.ai)r.nextUse=Math.max(r.nextUse,S.time+.9);
-}
-function finishDrift(p){
-  const tier=driftTier(p.driftTime);
-  if(tier){
-    if(tier===3)p.feats|=feat.drift;
-    const nitro=[0,12,22,35][tier],kick=[0,1.5,2.8,4.4][tier];
-    p.nitro=clamp(p.nitro+nitro,0,100);
-    p.boostTime=Math.max(p.boostTime,.75+tier*.42);
-    p.speed+=Math.min(kick,Math.max(0,p.max+2+tier-p.speed));
-    tell(p,'DRIFT '+['','AZUL','PRATA','LOBO'][tier]+'　 NITRO +'+nitro,1.3);
-  }
-  p.drifting=false;p.driftTime=0;
 }
 function crossedPhase(previous,current,phase){
   return Math.floor((previous-phase)/TAU) < Math.floor((current-phase)/TAU);
@@ -789,14 +798,16 @@ function updateTrackInteractions(p,dt){
 }
 
 function steer(r,input,dt){
+  r.wheelInput=r.spinTime>0?0:input;
   if(!r.ai){manualSteer(r,input,dt,racerPoint(r));return}
   const offRoad=driveAI(r,currentTrack,input,dt);
+  if(!r.spinTime)r.wheelInput=clamp(input+r.roadSteer,-1,1);
   if(offRoad)knockOut(r,r.knockSource,offRoad);
 }
 function updateJump(r,dt,held){
   if(r.grounded)return;
   r.airTime+=dt;
-  if(held && !r.shortHop && r.jumpCharge<.48){
+  if(held && r.jumpCharge<.48){
     r.jumpCharge=Math.min(.48,r.jumpCharge+dt);
     r.verticalVelocity+=4.9*dt;
   }
@@ -804,8 +815,6 @@ function updateJump(r,dt,held){
   r.verticalVelocity-=16.2*dt;
   if(r.jumpY<=0 && r.verticalVelocity<0){
     r.jumpY=0; r.verticalVelocity=0; r.grounded=true;
-    r.canDrift=held&&r.speed>2.5;
-    r.shortHop=false;
   }
 }
 function updatePlayer(p,input,dt){
@@ -814,10 +823,7 @@ function updatePlayer(p,input,dt){
   updateFlight(p,dt,press,disabled);
   if(p.flying)p.feats|=feat.flight;
   if(press && !disabled && p.grounded){
-    p.canDrift=false;
-    p.shortHop=Math.abs(input.steer)>.22&&p.speed>2.5;
-    p.hopSide=p.shortHop?Math.sign(input.steer):0;
-    p.grounded=false; p.verticalVelocity=p.shortHop?1.45:6.25; p.jumpY=.025; p.jumpCharge=0; p.airTime=0;
+    p.grounded=false; p.verticalVelocity=6.25; p.jumpY=.025; p.jumpCharge=0; p.airTime=0;
   }
   if(!p.flying)updateJump(p,dt,input.jump);
   if(input.trick && !p.trickHeldLast && !p.grounded && p.airTime>.08 && p.trickTimer<=0){
@@ -825,15 +831,7 @@ function updatePlayer(p,input,dt){
     p.feats|=feat.trick;p.score+=100; p.nitro=clamp(p.nitro+gain,0,100); p.trickTimer=.56;
     tell(p,'MANOBRA +100　 NITRO +'+gain,1.25);
   }
-  if(disabled||p.speed<=2.5||input.brake>.6||!p.grounded){
-    p.canDrift=false;p.drifting=false;p.driftTime=0;
-  }else if(!input.jump){
-    if(p.drifting)finishDrift(p);
-    p.canDrift=false;
-  }else if(p.canDrift&&!p.drifting&&(p.hopSide||Math.abs(input.steer)>.18)){
-    p.driftSide=p.hopSide||Math.sign(input.steer);
-    p.hopSide=0;p.drifting=true;p.driftTime=0;p.canDrift=false;
-  }
+  if(updateDrift(p,input.drift,disabled)===3)p.feats|=feat.drift;
   steer(p,input.steer,dt);
   chargeDrift(p,dt);
   if(p.ejected)return false;
@@ -1019,7 +1017,7 @@ function updateReadouts(p){
   const speed=Math.round(p.speed*20);
   setText('#speed',String(speed).padStart(3,'0'));
   ui.querySelector('#speed-arc').setAttribute('stroke-dasharray',Math.min(100,speed/2.5)+' 100');
-  setText('#gear',String(p.speed<2.25?1:p.speed<3.9?2:p.speed<5.6?3:p.speed<7.3?4:5));
+  setText('#gear',String(gearFor(p)));
   setText('#nitro',Math.round(p.nitro)+'%');
   ui.querySelector('#nitro-fill').style.width=p.nitro+'%';
   showEffects(p);
@@ -1050,6 +1048,7 @@ function updateRace(dt,pad){
     brake:touch.KeyS||keys.KeyS||keys.ArrowDown ? 1 : (b[6]?.value||0),
     turbo:!!touch.ShiftLeft||!!keys.ShiftLeft||!!keys.ShiftRight||!!b[5]?.pressed,
     look:!!touch.KeyC||!!keys.KeyC||!!b[3]?.pressed,
+    drift:!!touch.KeyX||!!keys.KeyX||!!b[4]?.pressed,
     jump:!!touch.Space||!!keys.Space||tapped.has('Space')||!!b[0]?.pressed,
     trick:!!touch.KeyF||!!keys.KeyF||tapped.has('KeyF')||!!b[2]?.pressed,
     steer:clamp(Math.abs(pad.x)>.16 ? -Math.sign(pad.x)*(Math.abs(pad.x)-.16)/.84 :
@@ -1083,7 +1082,10 @@ function updateRace(dt,pad){
   updateReadouts(p);
   if(!spectator){
     const newAwards=progress.watch(p);
-    if(newAwards.length)toast('CONQUISTA   •   '+newAwards[0].toUpperCase());
+    if(newAwards.length){
+      const reward=editions.find(e=>newAwards.includes(trophies[e.trophy][0]));
+      toast(reward?'PILOTO LIBERADO   •   '+reward.name.toUpperCase():'CONQUISTA   •   '+newAwards[0].toUpperCase());
+    }
   }
   drawTurnGuide(ui,p,currentTrack,S.lookBack);
   if(p.scrape>0&&S.messageTime<=0)raceMessage('BORDA   •   VIRE PARA A PISTA',.34);
@@ -1125,7 +1127,7 @@ function updateCamera(dt){
       target.addScaledVector(chase,.86);
     }
     if(S.settings.shake&&!S.paused){
-      const amount=p.speed/10*.025+(p.drifting ? .035 : 0)+S.bump*.52;
+      const amount=p.speed/10*.025+Math.abs(p.slip)*.05+S.bump*.52;
       camera.position.addScaledVector(side,Math.sin(S.time*44)*amount);
     }
     camera.lookAt(target);
@@ -1143,6 +1145,10 @@ function updateCamera(dt){
     markStartingKart();
     for(const r of S.racers){
       details[r.index](r.finished?null:r,camera,S.economy);
+      const data=r.group.userData;
+      if(data.ejectedSprite.visible)faceCamera(data.ejectedSprite.children[0],camera);
+      if(!r.finished)faceCamera(r.group.visible?data.driver:data.distant,camera,clamp(r.slip,-.55,.55));
+      if(r.group.visible&&!r.finished)data.controls.pose(data.driver,r.wheelInput||0,S.paused?0:dt);
     }
   }
   sky.position.copy(camera.position);
@@ -1265,6 +1271,7 @@ window.addEventListener('resize',()=>{
   renderer.setPixelRatio(resolution);
   renderer.setSize(innerWidth,innerHeight);
 });
+touchScreen.addEventListener('change',refreshController);
 window.addEventListener('gamepadconnected',refreshController);
 window.addEventListener('gamepaddisconnected',refreshController);
 // Development-only inspection and frame stepping for the browser playtest.
@@ -1274,9 +1281,10 @@ if(import.meta.env.DEV){
     return JSON.stringify({mode:S.view,paused:S.paused,track:currentTrack.name,
       ...(S.view==='race'&&p?{
         time:S.time,countdown:S.countdown,lap:ui.querySelector('#lap').textContent,
-        position:raceOrder().indexOf(p)+1,player:{index:p.index,speed:Math.round(p.speed*20),
+        position:raceOrder().indexOf(p)+1,player:{index:p.index,rider:p.rider,frame:p.group.userData.driver.userData.direction,speed:Math.round(p.speed*20),
           x:p.group.position.x,z:p.group.position.z,heading:p.heading,lane:p.lane,phase:p.distance,
-          drifting:p.drifting,flight:p.flying,stamina:p.stamina,jump:p.jumpY,score:p.score,
+          drifting:p.drifting,driftSide:p.driftSide,slip:p.slip,turnRate:p.turnRate,wheelAngle:p.group.userData.controls.angle,
+          boostTime:p.boostTime,nitroActive:p.nitroActive,maxSpeed:Math.round(p.max*20),flight:p.flying,stamina:p.stamina,jump:p.jumpY,score:p.score,
           nitro:p.nitro,items:p.items,shortcut:p.shortcut,lookBack:S.lookBack},
         touch,muted:mixer.muted,
         map:{coordinates:'origin=center, radius=100, x right, y down, player=(0,14), forward up',
