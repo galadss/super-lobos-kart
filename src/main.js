@@ -1,4 +1,4 @@
-import {previewSeconds,mountPreview,previewCamera} from './cinematic.js';
+import {previewSeconds,mountPreview,previewCamera,victoryLap} from './cinematic.js';
 import {cockpit} from './steering.js';
 import {racingDetail} from './race-lod.js';
 import {riderPlane,dress,faceCamera} from './rider.js';
@@ -571,6 +571,10 @@ function renderResults(){
   if(S.championship)results.forEach((r,i)=>S.cupScores[r.index]+=points[i]);
   const finalCup=S.championship&&S.round===3;
   const order=finalCup?[...results].sort((a,b)=>S.cupScores[b.index]-S.cupScores[a.index]||results.indexOf(a)-results.indexOf(b)):results;
+  const hero=results[0];
+  S.parade={time:0,kart:hero.group,lane:hero.lane};
+  deployWings(hero.group,0);
+  document.body.classList.remove('nitro-active');
   const top=order.slice(0,3),step=(r,n)=>'<div class="podium-step step-'+n+'"><img class="winning-kart" src="/riders/'+r.rider+'-card.webp" alt=""><span class="medal">'+['','🥇','🥈','🥉'][n]+'</span><b>'+r.name+'</b><small>'+(finalCup?S.cupScores[r.index]+' PONTOS':r.finished?formatTime(r.finishTime):'VOLTA '+clamp(r.laps+1,1,3))+'</small><strong>'+n+'</strong></div>';
   const earned=spectator?[]:progress.finish(S.racers[S.selected],S.circuitIndex,S.online,
     results[0].index===S.selected,finalCup&&order[0].index===S.selected);
@@ -1168,7 +1172,12 @@ function setText(s,v){const e=document.querySelector(s);if(e&&e.textContent!==v)
 function updateCamera(dt){
   const overlay=ui.querySelector('.track-preview');
   if(S.countdown<=3)overlay?.remove();
-  if(S.view==='race'&&S.countdown>3)previewCamera(camera,currentTrack,S.countdown,overlay);
+  if(S.view==='results'&&S.parade){
+    victoryLap(camera,currentTrack,S.parade,dt);
+    const data=S.parade.kart.userData;
+    faceCamera(data.driver,camera,0);
+    data.controls.pose(data.driver,0,dt);
+  }else if(S.view==='race'&&S.countdown>3)previewCamera(camera,currentTrack,S.countdown,overlay);
   else if(S.view==='race'&&S.racers[S.selected]){
     const p=S.racers[S.selected], road=racerPoint(p);
     const intro=THREE.MathUtils.smoothstep(S.countdown,.9,2.7);

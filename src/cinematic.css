@@ -6,3 +6,12 @@
 .track-preview strong{display:block;font:italic 900 clamp(21px,min(6vw,8vh),90px)/1.1 system-ui;text-transform:uppercase;letter-spacing:-.04em}
 .track-preview button{pointer-events:auto;position:absolute;right:5%;bottom:12%;padding:1em;background:#041527c9;color:white;border:1px solid #75defb;cursor:pointer;text-transform:uppercase}
 .track-preview i{position:absolute;bottom:6%;width:100%;height:3px;left:0;background:#42e9ff;transform-origin:left}
+
+body[data-view="results"] .panel.result-panel{left:auto;right:3vw;top:50%;width:min(46vw,650px);max-height:94dvh;transform:translateY(-50%);padding:clamp(10px,2vh,24px);animation:podium-in .55s .85s both}
+body[data-view="results"] .result-panel h1{font-size:min(4vw,6vh);line-height:1;margin:1vh 0}
+body[data-view="results"] .result-panel .primary-cta{font-size:clamp(12px,2vh,20px)}
+@keyframes podium-in{from{opacity:0;translate:4vw 0}to{opacity:1;translate:0 0}}
+@media(max-aspect-ratio:1/1){
+ body[data-view="results"] .panel.result-panel{width:94vw;bottom:2vh;top:auto;transform:none;max-height:60dvh}
+ body[data-view="results"] .result-panel h1{font-size:6vw}
+}

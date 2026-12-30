@@ -25,3 +25,21 @@ export function previewCamera(cam,track,left,overlay){
   cam.lookAt(q.x,q.y+1,q.z);cam.fov=56;
   if(overlay)overlay.lastElementChild.style.transform='scaleX('+t/previewSeconds+')';
 }
+
+export function victoryLap(camera,track,parade,dt){
+  const t=parade.time+=dt, kart=parade.kart;
+  const p=track.sample(track.phaseForUnits(23*t+24*(1-Math.exp(-t))),parade.lane*Math.exp(-t));
+  kart.visible=true;
+  kart.position.set(p.x,p.y+.08,p.z);
+  kart.rotation.set(-(p.pitch??Math.atan(p.grade)),p.yaw,Math.atan(p.bank||0),'YXZ');
+  kart.userData.driver.visible=true;
+  const u=t%12,angle=p.yaw+(u<4?.28+.24*u:u<8?-1.22-.22*(u-4):3.7-.28*(u-8));
+  const portrait=camera.aspect<1, radius=portrait?Math.max(10,6/camera.aspect):Math.max(7.8,13/camera.aspect);
+  camera.up.set(0,1,0);
+  camera.position.set(p.x+Math.sin(angle)*radius,p.y+(u<4?1.7+.25*u:u<8?2.6:4),p.z+Math.cos(angle)*radius);
+  camera.lookAt(p.x,p.y+1,p.z);
+  const slide=Math.min(1,t/1.2);
+  camera.fov=46;
+  if(portrait)camera.rotateX(-.29*slide);
+  else camera.rotateY(-Math.atan(.215*camera.aspect)*slide);
+}
