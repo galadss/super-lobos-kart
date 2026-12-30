@@ -151,6 +151,7 @@ export function createAudio(){
     const hit=p.ejected||p.hitTimer>0||p.spinTime>0||p.knockTime>0;
     if(tier>(previous.tier||0))pulse(600+tier*180,1480+tier*250,.24,.23);
     if(jet&&!previous.jet)play('jet',.58,1.13);
+    if(p.bolt>0&&!previous.bolt)pulse(1150,55,.52,.28);
     if(hit&&!previous.hit)play('crash',.94);
     if(p.trickTimer>0&&!previous.trick)play('trick',.37,1.16);
     if(p.flying&&!previous.flying)pulse(180,830,.42,.17);
@@ -161,14 +162,14 @@ export function createAudio(){
         const old=previous.inventory[i];
         if(item===old)return;
         if(item)pulse(735,1550,.22,.18);
-        if(old==='Míssil')play('jet',.43,1.77);
+        if(old==='Míssil'||old==='Torpedo')play('jet',.43,1.77);
         if(old==='Banana')pulse(461,95,.26,.16);
         if(old==='Lobinho')pulse(235,1190,.54,.22);
       });
     }
     const lap=Math.floor(p.distance/(Math.PI*2));
     if(lap>0&&lap>previous.lap)play('crowd',.44);
-    previous={tier,jet,hit,jump:p.jumpY,countdown,lap,flying:p.flying,trick:p.trickTimer>0,inventory:p.items.slice()};
+    previous={tier,jet,hit,bolt:p.bolt>0,jump:p.jumpY,countdown,lap,flying:p.flying,trick:p.trickTimer>0,inventory:p.items.slice()};
   }
   document.addEventListener('click',e=>{
     if(e.target.closest('button')&&!e.target.closest('.touch-drive'))pulse(470,850,.07,.075);

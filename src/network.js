@@ -2,20 +2,20 @@ import {Vector3} from 'three';
 import {angleDelta} from './handling.js';
 const values=['distance','lane','jumpY','heading','speed','trickTimer','boostTime','shield','recovery','driftTime','slideYaw','spin','spinTime','score','nitro','finishTime','ejectionSpin','stamina','slip','throttle','reserve','steals','collected','feats'];
 const flags=['finished','drifting','shortcut','nitroActive','ejected','ai','flying','falling','braking','flightSpent','ghost'];
-const items=['Turbo','Míssil','Banana','Lobinho'];
+import {items,timers,traps} from './powers.js';
 const clamp=(n,lo,hi)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):0;
 const round=n=>Math.round(n*1e6)/1e6;
 export function netInput(i){
   return {pitch:clamp(i.pitch,-1,1),steer:clamp(i.steer,-1,1),accelerate:clamp(i.accelerate,0,1),brake:clamp(i.brake,0,1),
-    turbo:!!i.turbo,jump:!!i.jump,drift:!!i.drift,trick:!!i.trick};
+    look:!!i.look,turbo:!!i.turbo,jump:!!i.jump,drift:!!i.drift,trick:!!i.trick};
 }
 export function packRace(S,done){
-  return {motion:S.racers.map(r=>[r.laps,r.nextGate,!!r.missed,r.free?[r.free.x,r.free.y,r.free.z,r.travel,r.verticalVelocity].map(round):null]),wheels:S.racers.map(r=>Math.round((r.wheelInput||0)*100)),clock:S.time,count:S.countdown,done,message:S.racers.map(r=>r.noticeEnd>S.time?r.notice:''),
+  return {effects:S.racers.map(r=>timers.map(k=>round(r[k]||0))),motion:S.racers.map(r=>[r.laps,r.nextGate,!!r.missed,r.free?[r.free.x,r.free.y,r.free.z,r.travel,r.verticalVelocity].map(round):null]),wheels:S.racers.map(r=>Math.round((r.wheelInput||0)*100)),clock:S.time,count:S.countdown,done,message:S.racers.map(r=>r.noticeEnd>S.time?r.notice:''),
     k:S.racers.map(r=>[values.map(v=>round(r[v]||0)),flags.map(f=>!!r[f]),r.items.map(item=>items.indexOf(item)),
       r.ejected?[r.ejectionKartPosition.toArray(),r.ejectionDriverPosition.toArray()]:null]),
     c:S.crates.map(c=>round(c.respawn)),
-    h:S.hazards.map(h=>[h.distance,h.lane,h.life]),
-    m:S.missiles.map(m=>[m.position.toArray(),m.direction.toArray()])};
+    h:S.hazards.map(h=>[h.distance,h.lane,h.life,traps.indexOf(h.kind)]),
+    m:S.missiles.map(m=>[m.position.toArray(),m.direction.toArray(),!!m.big,m.target.index])};
 }
 
 export function readRace(S,data,pointAt,fx){
@@ -33,6 +33,7 @@ export function readRace(S,data,pointAt,fx){
     const wasFree=r.free,oldTravel=r.travel;
     r.free=Array.isArray(xyz)&&xyz.length===5&&xyz.every(Number.isFinite)?{x:xyz[0],y:xyz[1],z:xyz[2]}:null;
     if(r.free){r.travel=xyz[3];r.verticalVelocity=xyz[4]}
+    timers.forEach((k,j)=>r[k]=clamp(data.effects?.[i]?.[j],0,10));
     const oldEject=r.ejected, oldShield=r.shield,oldSpin=r.spinTime;
     const from={distance:r.distance,lane:r.lane,heading:r.heading,slip:r.slip,jumpY:r.jumpY};
     values.forEach((key,j)=>r[key]=v[j]);
@@ -53,8 +54,8 @@ export function readRace(S,data,pointAt,fx){
     }else r.smooth=null;
   });
   S.crates.forEach((c,i)=>{c.respawn=clamp(data.c?.[i],0,6.5);c.active=!c.respawn});
-  S.hazards=(data.h||[]).slice(0,64).map(([d,l,life])=>({position:pointAt(d,l),life}));
-  S.missiles=(data.m||[]).slice(0,24).map(([p,d])=>({position:new Vector3().fromArray(p),direction:new Vector3().fromArray(d)}));
+  S.hazards=(data.h||[]).slice(0,64).map(([d,l,life,k])=>({position:pointAt(d,l),life,kind:traps[k]}));
+  S.missiles=(data.m||[]).slice(0,24).map(([p,d,big,index])=>({big:!!big,target:S.racers[index],position:new Vector3().fromArray(p),direction:new Vector3().fromArray(d)}));
   return true;
 }
 export function interpolatePack(S,dt){

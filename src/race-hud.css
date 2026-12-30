@@ -258,3 +258,7 @@ body[data-view=race] .pause-card{border-color:var(--line);background:linear-grad
 body[data-view=race] .pause-card .primary-cta{background:linear-gradient(115deg,#d3af71,#ffedbb 60%,#cea970);color:#091a2e;border-color:var(--gold);box-shadow:none}
 body[data-view=race] .pause-card .pause-action{font-size:13px;border-color:#ceaf815c}
 body[data-view=race] .pause-action:hover{background:#3a4654;color:var(--ivory)}
+
+.item-slot.has-item.rare{background:radial-gradient(circle,#804bb7,#291a55 54%,#ffcf68 65%,#12082a 69%);box-shadow:0 0 16px #ffca52a6}
+.field-guide summary{color:#ffda85;cursor:pointer;font-weight:800;margin-bottom:12px}
+.item-slot.has-item b{line-height:1}

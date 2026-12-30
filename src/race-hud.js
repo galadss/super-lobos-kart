@@ -1,3 +1,4 @@
+import {book,rare} from './powers.js';
 import {art,atlas,glyph} from './race-art.js';
 import {createMinimap} from './minimap.js';
 
@@ -60,6 +61,10 @@ export function paintItem(el,item,button){
   el.dataset.item=item||'';el.dataset.key=button;
   el.classList.toggle('has-item',!!item);
   el.setAttribute('aria-label',button+' · '+(item||'Espaço livre'));
-  el.querySelector('b').innerHTML=item?glyph(item):'+';
+  el.title=book[item]?.[1]||'Espaço livre';
+  el.classList.toggle('rare',rare.includes(item));
+  const icon=el.querySelector('b');
+  if(item&&book[item]&&!['Turbo','Míssil','Banana','Lobinho'].includes(item))icon.textContent=book[item][0];
+  else icon.innerHTML=item?glyph(item):'+';
   el.querySelector('span').textContent=item||'Espaço livre';
 }

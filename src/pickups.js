@@ -4,7 +4,7 @@ import {KART_WIDTH} from './road.js';
 import {roadOffset} from './shortcut.js';
 const respawn=6.5;
 const digits=new Map();
-const powers=['Turbo','Míssil','Banana','Lobinho'];
+import {rollItem} from './powers.js';
 function numberMaterial(n){
   if(!digits.has(n)){
     const canvas=document.createElement('canvas');
@@ -54,14 +54,14 @@ export function resolveCrates(S,dt,onCollect){
       const crossing=c.phase+(1+Math.floor((r.previousDistance-c.phase)/TAU))*TAU;
       const f=(crossing-r.previousDistance)/travel;
       if(f>1||f<earliest||f>=first)continue;
-      if(Math.abs(r.lane+roadOffset(r,S.secret)-c.lane)>KART_WIDTH/2+.64)continue;
+      if(Math.abs(r.lane+roadOffset(r,S.secret)-c.lane)>(r.magnet>0?7:KART_WIDTH/2+.64))continue;
       first=f;winner=r;
     }
     if(!winner)continue;
     c.active=false;c.respawn=respawn-(1-first)*dt;
     winner.collected=(winner.collected||0)+1;
     if(winner.index===8)winner.nitro=Math.min(100,winner.nitro+10);
-    if(winner.items.includes(null))openBox(winner,onCollect,c);
+    if(winner.items.includes(null))openBox(winner,onCollect,c,S.rank);
     else{
       winner.reserve=(winner.reserve||0)+1;
       winner.protectCargo=.45;
@@ -72,17 +72,17 @@ export function resolveCrates(S,dt,onCollect){
 
 // The host only rolls an item when a box opens. While sealed it is a
 // physical target behind its owner, never a third usable inventory slot.
-function openBox(r,onCollect,crate){
+function openBox(r,onCollect,crate,rank){
   const slot=r.items.indexOf(null);
   if(slot<0)return;
-  const item=powers[Math.floor(Math.random()*powers.length)];
+  const item=rollItem(rank?.(r)??1);
   r.items[slot]=item;
   onCollect(r,item,crate);
 }
-export function refill(r,onCollect){
+export function refill(r,onCollect,rank){
   if(!r.reserve||!r.items.includes(null))return;
   r.reserve--;
-  openBox(r,onCollect);
+  openBox(r,onCollect,null,rank);
 }
 const spacing=i=>3.25+i*1.75;
 function boxPose(owner,i,track,fork){
@@ -112,7 +112,7 @@ export function stealBoxes(S,track,dt,onCollect,onSteal){
     if(!thief)continue;
     r.reserve--;r.protectCargo=.9;
     thief.steals=(thief.steals||0)+1;
-    openBox(thief,onCollect);
+    openBox(thief,onCollect,null,S.rank);
     onSteal(thief,r);
   }
 }

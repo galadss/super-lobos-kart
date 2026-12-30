@@ -1,3 +1,4 @@
+import {book,rare} from './powers.js';
 import {editions} from './editions.js';
 export const trophies=[
   ['Chegada','Complete três voltas.'],
@@ -68,6 +69,8 @@ export const guide=`<section class="trophy-board field-guide">
   <p><b>Drift</b> Segure o botão de drift na reta ou na curva. A primeira virada fixa o lado. Vire para dentro para fechar o arco ou para fora para abrir. Solte para alinhar o kart. Use o nitro manualmente, inclusive na derrapagem.</p>
   <p><b>Voo</b> Pule duas vezes. Use a manobra no ar para carregar nitro. Passe sobre as setas nos loops.</p>
   <p><b>Caixas</b> Com dois poderes, as próximas caixas seguem o kart. Use um poder para abrir a próxima. Com espaço livre, encoste na caixa de um rival para roubá-la. O Lobinho protege sua carga.</p>
+  <details><summary>Ver os 24 poderes</summary><p>Raio, Torpedo e Cometa saem apenas do 7º ao 9º lugar. Se você subir antes de usar, viram Turbo ao disparar.</p>
+  ${Object.entries(book).map(([name,[icon,text]])=>'<p>'+icon+' <b>'+name+(rare.includes(name)?' · 7º–9º':'')+'</b> '+text+'</p>').join('')}</details>
   <p><b>Perigo</b> Faixas laranjas na borda indicam quedas. As barreiras luminosas seguram o kart.</p>
   <p><b>Multiplayer</b> Crie uma sala, escolha seu piloto e aguarde a matilha. Quem chegar durante a corrida pode assistir.</p>
   <button class="back-link" data-action="home">← VOLTAR AO MENU</button>

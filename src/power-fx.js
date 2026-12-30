@@ -118,6 +118,20 @@ export function createPowerFX(scene) {
     };
   }
   const peel = batch(banana(), solid, 64);
+  const mine=batch(mergeGeometries([
+    part(new THREE.SphereGeometry(.53,10,7).translate(0,.53,0),'#351d32'),
+    part(new THREE.CylinderGeometry(.15,.16,.24,8).translate(0,1.12,0),'#ff4231'),
+    ring(.82,.065,.08,'#ff3623')]),solid,64);
+  const slick=batch(mergeGeometries([
+    part(new THREE.CylinderGeometry(1.22,1.25,.05,14).translate(0,.045,0),'#130d29'),
+    ring(1.18,.055,.09,'#b470f7'),ring(.83,.025,.09,'#29ddff')]),solid,64);
+  const nails=batch(mergeGeometries([
+    part(new THREE.BoxGeometry(3.45,.14,.45).translate(0,.09,0),'#f76613'),
+    ...Array.from({length:9},(_,i)=>part(new THREE.ConeGeometry(.16,.51,6).translate((i-4)*.39,.39,0),'#e7fbff'))]),solid,64);
+  const bolt=batch(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    [0,.4,0],[-.8,3,0],[.45,3.25,0],[-.6,6,.3],[.8,6.3,0],[0,9,0],[.6,14,.5]
+  ].map(p=>new THREE.Vector3(...p)),false,'catmullrom',.05),24,.075,5),'#ffdf4b',.83),glass,9);
+  const aura=batch(ring(1.6,.07,.28,'#ffffff',.84),light,32);
   const rocket = batch(missile(), solid, 24);
   const fire = batch(exhaust('#ffbc32', '#ff3a0c'), light, 24);
   const nitro = batch(exhaust('#41ecff', '#3257ff'), light, 18);
@@ -222,6 +236,17 @@ export function createPowerFX(scene) {
     for (const mesh of layers) mesh.count = 0;
     for (const r of racers) {
       if (r.finished || r.ejected) continue;
+      if(r.bolt>0){
+        pose.position.copy(r.group.position);pose.rotation.set(0,Math.floor(time*12)*1.5,0);
+        pose.scale.set(.78,.84,.78);bolt(pose);
+      }
+      const tint=r.bolt>0?0xffdc27:r.jam>0?0xb05aff:r.slow>0?0x47ceff:r.mirror>0?0xff86fe:
+        r.magnet>0?0xff5744:r.ballast>0?0xffb037:r.draft>0?0x45ffba:r.wings>0?0xb8ffff:0;
+      if(tint){
+        pose.position.copy(r.group.position);pose.quaternion.copy(r.group.quaternion);
+        pose.translateY(.4+.36*Math.sin(time*6));pose.scale.setScalar(1);
+        aura(pose,new THREE.Color(tint));
+      }
       if (r.shield > 0) {
         pose.position.copy(r.group.position);
         pose.quaternion.copy(r.group.quaternion);
@@ -241,18 +266,20 @@ export function createPowerFX(scene) {
       const p = h.position;
       pose.position.copy(p);
       pose.rotation.set(-(p.pitch ?? Math.atan(p.grade)), p.yaw, Math.atan(p.bank), 'YXZ');
-      pose.rotateY(time * 1.8);
+      if(h.kind!=='Pregos')pose.rotateY(time*1.8);
       pose.scale.setScalar(h.life < 1 ? .91 + .09 * Math.sin(time * 24) : 1);
-      peel(pose);
+      const trap=h.kind==='Mina'?mine:h.kind==='Óleo'?slick:h.kind==='Pregos'?nails:peel;
+      trap(pose);
     }
     for (const m of missiles) {
       pose.position.copy(m.position);
       pose.quaternion.setFromUnitVectors(forward, m.direction);
       pose.rotateZ(time * 7);
-      pose.scale.setScalar(1);
+      const scale=m.big?2.45:1;
+      pose.scale.setScalar(scale);
       rocket(pose);
-      pose.translateZ(-.87);
-      pose.scale.set(.91, .91, 1.25 + .16 * Math.sin(time * 52));
+      pose.translateZ(-.87*scale);
+      pose.scale.set(.91,.91,1.25+.16*Math.sin(time*52)).multiplyScalar(scale);
       fire(pose);
     }
     updateBursts(dt);

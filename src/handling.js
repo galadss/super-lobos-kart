@@ -20,7 +20,7 @@ export function applyEngine(r,dt,throttle,brake,nitro,pace=1) {
   // Apply propulsion bonuses separately so nitro still works mid-slide.
   const loss=r.drifting ? .06+.12*clamp(Math.abs(r.slip||0)/.66,0,1)
                         : r.bend*(10.5-r.handling)*.017;
-  const limit=r.max*pace*(1-loss)+(boost?2.8*(r.index===2?1.35:1):0)+(nitro?2.7:0);
+  const limit=r.max*pace*(r.slow>0?.62:1)*(1-loss)+(boost?2.8*(r.index===2?1.35:1):0)+(nitro?2.7:0);
   const stunned=r.knockTime>0 || r.spinTime>0;
   if(brake>0)r.speed=Math.max(0,r.speed-dt*(1.6+3*brake));
   else if(r.speed>limit)r.speed=Math.max(limit,r.speed-4.8*dt);
@@ -41,7 +41,7 @@ export function driveAI(r,track,input,dt) {
   r.roadSteer=curve;
   const grip=r.handling/10;
   const speed=Math.min(1.3,r.speed/8);
-  const effective=r.spinTime>0 ? 0 : r.knockTime>0 ? .12 : 1;
+  const effective=r.spinTime>0 ? 0 : r.knockTime>0 ? .12 : r.oil>0?.42:1;
   const rate=(4.3+6.5*grip)*(r.drifting?1.3:1)*Math.min(1,r.speed*.82);
   r.turnRate=approach(r.turnRate,input*rate*effective,6+grip*14,dt);
   const slide=-curve*(1-grip)*speed*speed*(r.drifting ? .7 : 3.5);
@@ -83,7 +83,7 @@ export function manualSteer(r,input,dt,road){
   if(r.bearing==null)r.travel=r.bearing=road.yaw;
   const grip=r.handling/10;
   const speed=Math.min(1.35,r.speed/8);
-  const canSteer=r.knockTime>0?.12:r.spinTime>0?0:1;
+  const canSteer=r.knockTime>0?.12:r.spinTime>0?0:r.oil>0?.42:1;
   const maxRate=(1.53+.62*grip)/(1+.94*speed*speed);
   // In a slide the rear tyres lose lateral grip. The front axle steers
   // the path, the body rotates into the bend faster than the velocity.

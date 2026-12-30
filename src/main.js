@@ -1,3 +1,4 @@
+import {activate,nearest,rare,timers,traps,trapHit,tickPowers} from './powers.js';
 import {createChaseCamera} from './chase-camera.js';
 import {KO_TIME,returnToRace,tickProtection,canTarget} from './knockout.js';
 import {jump,gravity,touchDown,releaseSuspension,mass} from './impacts.js';
@@ -37,7 +38,7 @@ fullscreenButton.addEventListener('click',async()=>{try{if(document.fullscreenEl
 const clamp=THREE.MathUtils.clamp,mix=THREE.MathUtils.lerp;
 import {drivers,driverSelection} from './drivers.js';
 import {createPowerFX} from './power-fx.js';
-import {applyEngine,driveAI,manualSteer,advanceHuman,updateDrift,chargeDrift,gearFor} from './handling.js';
+import {angleDelta,applyEngine,driveAI,manualSteer,advanceHuman,updateDrift,chargeDrift,gearFor} from './handling.js';
 import './driver-stats.css';
 import {playerName,bindProfile,mountControls,touch,resetTouch} from './player-ui.js';
 import './mobile.css';
@@ -70,7 +71,7 @@ const lobby=createLobby({ui,drivers,unlocked:progress.unlocked,onBack:renderHome
     if(!lobby.host||S.view!=='race'||!S.racers[slot]||S.racers[slot].ai)return;
     const last=remotes.get(slot);
     remotes.set(slot,{...netInput(input),at:performance.now(),pressed:(last?.pressed||0)|(input.pressed&3)});
-    if(input.action===0||input.action===1)useItem(input.action,S.racers[slot]);
+    if(input.action===0||input.action===1)useItem(input.action,S.racers[slot],!!input.look);
   },
   onSnapshot(data){
     if(S.view!=='race'||!readRace(S,data,pointAt,powerFX))return;
@@ -245,6 +246,8 @@ function placeRacer(r){
     thrown.rotation.set(r.ejectionSpin*.6,p.yaw+r.ejectionSpin,r.ejectionSpin*.9);return;
   }
   const p=racerPoint(r),pitch=p.pitch??Math.atan(p.grade);
+  r.aimYaw=r.travel??p.yaw+r.heading;
+  r.aimPitch=pitch;
   const lift=.08+r.jumpY;
   r.group.position.set(p.x-lift*Math.sin(p.yaw)*Math.sin(pitch),p.y+lift*Math.cos(pitch),p.z-lift*Math.cos(p.yaw)*Math.sin(pitch));
   const yaw=p.yaw+r.heading+r.slideYaw+r.spin;
@@ -259,6 +262,7 @@ function ejectRacer(r,side=1,missile=false){
   if(r.ejected||r.finished||(missile?(r.ghost||r.shield>0):!r.free))return false;
   r.falling=!missile;
   r.ghost=false;r.recovery=0;r.shield=0;
+  for(const key of timers)r[key]=0;
   const p=racerPoint(r),out=new THREE.Vector3(Math.cos(p.yaw)*side,0,-Math.sin(p.yaw)*side),forward=new THREE.Vector3(Math.sin(p.yaw),0,Math.cos(p.yaw));
   r.travel=r.bearing=null;r.heading=0;r.slip=r.driftSide=0;
   r.ejected=true;r.flying=false;r.ejectionTimer=KO_TIME;r.ejectionSide=side;r.ejectionSpin=0;
@@ -408,8 +412,8 @@ function readPad(dt){
       return {pad,just,x};
     }
     if(!S.paused){
-      if(just.has(10))useItem(0);
-      if(just.has(11))useItem(1);
+      if(just.has(10))useItem(0,undefined,!!down[3]);
+      if(just.has(11))useItem(1,undefined,!!down[3]);
     }
   }
   return{pad,just,x};
@@ -650,6 +654,8 @@ function startRace(){
   mixer.reset();
   garage.close();
   S.gpIndex=currentTrack.gpIndex; S.round=currentTrack.round; S.circuitIndex=currentTrack.index;
+  S.rank=r=>raceOrder().indexOf(r)+1;
+  S.cooldowns={};
   S.hazards=[]; S.missiles=[]; S.time=0; S.countdown=3+previewSeconds; S.nitro=26; S.score=0;
   powerFX.clear();
   S.message=''; S.messageTime=0; S.paused=false; S.lookBack=false; S.bump=0;
@@ -669,70 +675,108 @@ function startRace(){
   S.racers.forEach(placeRacer);
   renderRaceHUD();
 }
-function useItem(slot,p=S.racers[S.selected]){
+function leader(){return raceOrder().find(r=>!r.finished)}
+function useItem(slot,p=S.racers[S.selected],rear=!p?.ai&&!!(keys.KeyC||touch.KeyC||S.lookBack)){
   if(spectator)return;
-  if(lobby.active&&!lobby.host){lobby.sendInput({...S.lastInput,action:slot});return}
+  if(lobby.active&&!lobby.host){lobby.sendInput({...S.lastInput,look:rear,action:slot});return}
   if(!p || S.countdown>0 || p.ejected || !p.items[slot])return;
-  const item=p.items[slot];
+  let item=p.items[slot];
+  if(p.jam>0&&item!=='Reparo'){tell(p,'EMP • ITENS BLOQUEADOS');return}
+  if(rare.includes(item)){
+    if(S.rank(p)<7){
+      item='Turbo';
+    }else if(S.time<S.cooldowns[item]){
+      tell(p,item.toUpperCase()+' EM RECARGA • '+Math.ceil(S.cooldowns[item]-S.time)+' s');return;
+    }
+  }
   if(item==='Turbo'){
     p.boostTime=2.8;
     p.speed=Math.min(p.max+5.5,p.speed+1.35);
     powerFX.burst(p.group.position,'turbo',p);
-    tell(p,'TURBO ATIVADO');
-  } else if(item==='Míssil'){
-    const target=S.racers.filter(r=>r!==p && canTarget(r) &&
-      r.distance>p.distance && r.distance-p.distance<phaseUnits(145) &&
-      r.shortcut===p.shortcut).sort((a,b)=>a.distance-b.distance)[0];
-    if(!target){tell(p,'SEM ALVO À FRENTE   •   MÍSSIL GUARDADO');return}
+    tell(p,p.items[slot]===item?'TURBO ATIVADO':'FORA DO ÚLTIMO TRIO • TURBO ATIVADO');
+  } else if(item==='Míssil'||item==='Torpedo'){
+    const big=item==='Torpedo';
+    const target=big?leader():rear?nearest(S.racers,p,145,true):S.racers
+      .filter(r=>r!==p&&canTarget(r)&&r.distance>p.distance&&r.distance-p.distance<phaseUnits(145)&&r.shortcut===p.shortcut)
+      .sort((a,b)=>a.distance-b.distance)[0];
+    if(!target||target===p||!canTarget(target)){
+      tell(p,big?'LÍDER INDISPONÍVEL':(rear?'SEM ALVO ATRÁS':'SEM ALVO À FRENTE')+' • MÍSSIL GUARDADO');return;
+    }
     const at=racerPoint(p);
-    const direction=new THREE.Vector3(Math.sin(at.yaw),0,Math.cos(at.yaw));
+    const angle=p.travel??at.yaw;
+    const direction=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle)).multiplyScalar(rear&&!big?-1:1);
     const position=p.group.position.clone().addScaledVector(direction,1);
     position.y+=1.72;
-    S.missiles.push({owner:p,target,position,direction,age:0,
-      duration:clamp(.32+(target.distance-p.distance)/phaseUnits(185),.36,1.05)});
-    tell(p,'MÍSSIL   ›   '+target.name.toUpperCase(),.65);
-  } else if(item==='Banana'){
-    if(p.free){tell(p,'POUSE PARA SOLTAR A BANANA');return}
+    const duration=big?3.1:clamp(.32+position.distanceTo(target.group.position)/185,.36,1.05);
+    S.missiles.push({owner:p,target,position,direction,age:0,duration,big,rear:rear&&!big,
+      start:position.clone(),phase:p.distance,goal:p.distance+(target.distance-p.distance+TAU*5)%TAU});
+    tell(p,item.toUpperCase()+(rear&&!big?' ATRÁS':'')+' › '+target.name.toUpperCase(),.9);
+  } else if(traps.includes(item)){
+    if(p.free){tell(p,'POUSE PARA SOLTAR '+item.toUpperCase());return}
     const distance=p.distance-phaseUnits(2.25);
     const lane=p.lane+roadOffset({...p,distance},S.secret);
     const position=pointAt(distance,lane);
-    S.hazards.push({distance,lane,position,life:12,owner:p.index});
+    S.hazards.push({distance,lane,position,kind:item,life:12,owner:p.index});
     powerFX.burst(position,'banana');
-    tell(p,'BANANA NA PISTA');
+    tell(p,item.toUpperCase()+' NA PISTA');
   } else if(item==='Lobinho'){
     p.shield=4.8; p.knockTime=0; p.pushSpeed=0; p.spinTime=0;
     powerFX.burst(p.group.position,'shield',p);
     tell(p,'ESCUDO DO LOBINHO');
+  }else if(!activate(item,p,S.racers,tell,powerFX.burst)){
+    tell(p,item==='Mola'?'POUSE PARA USAR A MOLA':'SEM ALVO VÁLIDO • ITEM GUARDADO');return;
   }
+  if(item==='Raio'||item==='Torpedo')S.cooldowns[item]=S.time+12;
   p.items[slot]=null;
-  refill(p,awardItem);
+  refill(p,awardItem,S.rank);
   itemsHUD();
 }
 
 function updateMissiles(dt){
   if(!S.missiles.length)return;
   S.missiles=S.missiles.filter(m=>{
+    if(m.big)m.target=leader();
     const {target,owner}=m;
     m.age+=dt;
-    if(!canTarget(target) || target.shortcut!==owner.shortcut){
+    if(!target||target===owner||!canTarget(target)||(!m.big&&!m.rear&&target.shortcut!==owner.shortcut)){
       powerFX.burst(m.position,'missile');
       tell(owner,'ALVO PERDIDO');
       return false;
     }
-    // Arc along the road instead of cutting through the inside of a turn.
+    // Recompute remaining travel when the leader changes, including the lap seam.
     const t=Math.min(1,m.age/m.duration);
-    const at=racerPoint({distance:mix(owner.distance,target.distance,t),
+    if(m.big){
+      m.goal+=angleDelta(target.distance,m.goal);
+      const gap=m.goal-m.phase;
+      m.phase+=gap*Math.min(1,dt/Math.max(dt,m.duration-m.age+dt));
+    }
+    const at=racerPoint({distance:m.big?m.phase:mix(owner.distance,target.distance,t),
       lane:mix(owner.lane,target.lane,t),shortcut:target.shortcut});
     const lift=mix(1.75+owner.jumpY,.78+target.jumpY,t)+Math.sin(t*Math.PI)*1.65;
     const pitch=at.pitch??Math.atan(at.grade),along=-Math.sin(pitch)*lift;
     let x=at.x+along*Math.sin(at.yaw),y=at.y+Math.cos(pitch)*lift,z=at.z+along*Math.cos(at.yaw);
-    if(target.free||owner.free){
+    if(m.big){
+      y+=Math.sin(t*Math.PI)*3;
+      if(t>.9){
+        const end=racerPoint(target),u=(t-.9)*10;
+        x=mix(x,end.x,u);z=mix(z,end.z,u);y=mix(y,end.y+target.jumpY+1,u);
+      }
+    }else if(m.rear||m.reflected){
+      const end=racerPoint(target);
+      x=mix(m.start.x,end.x,t);z=mix(m.start.z,end.z,t);
+      y=mix(m.start.y,end.y+target.jumpY+1,t)+Math.sin(t*Math.PI)*1.25;
+    }else if(target.free||owner.free){
       const a=racerPoint(owner),b=racerPoint(target);
       x=mix(a.x,b.x,t);z=mix(a.z,b.z,t);y=mix(a.y,b.y,t)+lift;
     }
     m.direction.set(x-m.position.x,y-m.position.y,z-m.position.z).normalize();
     m.position.set(x,y,z);
     if(t<1)return true;
+    if(!m.big&&!m.reflected&&target.shield<=0&&target.mirror>0&&canTarget(owner)){
+      target.mirror=0;m.reflected=true;m.age=0;m.start=m.position.clone();
+      m.owner=target;m.target=owner;m.duration=.9;
+      powerFX.burst(m.position,'shield',target);tell(owner,'MÍSSIL REFLETIDO!');return true;
+    }
     if(target.shield>0){
       powerFX.burst(m.position,'shield',target);
       tell(owner,'ESCUDO ABSORVEU O MÍSSIL');
@@ -758,6 +802,10 @@ function showEffects(p){
     meter.classList.toggle('active',p.flying);
     setText('.flight-meter span',p.flying?'VOO '+sec(p.stamina):p.stamina<.55?'RECARGA':'VOO');
   }
+  if(S.missiles.some(m=>m.big&&m.target===p))active.push('⚠ TORPEDO');
+  if(S.lookBack&&p.items.includes('Míssil'))active.push(nearest(S.racers,p,145,true)?'MÍSSIL • ALVO ATRÁS':'MÍSSIL • SEM ALVO');
+  for(const [key,label] of Object.entries({slow:'LENTO',jam:'EMP',oil:'ÓLEO',mirror:'ESPELHO',magnet:'ÍMÃ',draft:'VÁCUO',ballast:'LASTRO',wings:'ASAS'}))
+    if(p[key]>0)active.push(label+' '+sec(p[key]));
   if(p.reserve)active.push('▣ '+p.reserve+' EM RESERVA');
   if(p.shield>0)active.push('LOBINHO '+sec(p.shield));
   if(p.boostTime>0)active.push('TURBO '+sec(p.boostTime));
@@ -884,7 +932,7 @@ function updatePlayer(p,input,dt){
   steer(p,input.steer,dt);
   chargeDrift(p,dt);
   if(p.ejected)return false;
-  p.nitroActive=input.turbo && p.nitro>0 && !input.brake && p.knockTime<=0 && p.spinTime<=0;
+  p.nitroActive=!(p.jam>0) && input.turbo && p.nitro>0 && !input.brake && p.knockTime<=0 && p.spinTime<=0;
   if(p.nitroActive)p.nitro=Math.max(0,p.nitro-23*dt*(p.index===7?.7:1));
   p.braking=input.brake>0;p.throttle=input.accelerate;
   applyEngine(p,dt,input.accelerate,input.brake,p.nitroActive);
@@ -895,8 +943,8 @@ function updateAI(r,dt){
   releaseSuspension(r,false);
   if(r.free){updateJump(r,dt,false);return}
   if(S.time>=r.nextUse&&r.items.some(Boolean)){
-    const slot=r.items[1]&&r.items[0]==='Míssil'?1:r.items.findIndex(Boolean);
-    useItem(slot,r);
+    const slot=r.items[1]&&(!r.items[0]||Math.random()<.5)?1:0;
+    useItem(slot,r,r.items[slot]==='Míssil'&&!!nearest(S.racers,r,65,true)&&Math.random()<.4);
     r.nextUse=S.time+3.6+Math.random()*2;
   }
   const player=S.racers[S.selected];
@@ -985,13 +1033,13 @@ function updateHazards(dt){
       if(r.free||r.index===h.owner || r.ejected || r.finished || r.jumpY>.45 || r.recovery>0)continue;
       if(!crossedPhase(r.previousDistance,r.distance,h.distance))continue;
       const dx=r.lane+roadOffset(r,S.secret)-h.lane;
-      if(Math.abs(dx)>KART_WIDTH/2+.35)continue;
+      if(Math.abs(dx)>KART_WIDTH/2+(h.kind==='Pregos'?1.7:h.kind==='Óleo'?1.15:.35))continue;
       powerFX.burst(h.position,r.shield>0?'shield':'banana',r);
-      if(r.shield>0)raceMessage('ESCUDO BLOQUEOU A BANANA');
-      else {
-        r.speed*=.63;r.pushSpeed=dx>=0?8:-8;r.turnRate=0;r.spinTime=.68;
-        r.drifting=false;r.driftTime=0;
-        raceMessage(r.name.toUpperCase()+' RODOU NA BANANA!');
+      if(r.shield>0)tell(r,'ESCUDO BLOQUEOU '+h.kind.toUpperCase());
+      else{
+        trapHit(r,h.kind,dx>=0?1:-1);
+        if(h.kind==='Mina')r.knockSource=S.racers[h.owner];
+        tell(r,h.kind.toUpperCase()+' NA PISTA!');
       }
       return false;
     }
@@ -1013,6 +1061,11 @@ function stepRace(p,input,dt){
     r.boostTime=Math.max(0,r.boostTime-dt);
     r.shield=Math.max(0,r.shield-dt);
     tickProtection(r,dt);
+    tickPowers(r,dt);
+    if(r.draft>0&&nearest(S.racers,r,32)&&!(r.jam>0)){
+      r.boostTime=Math.max(r.boostTime,.32);
+      r.speed=Math.min(r.speed+dt*2,Math.max(r.speed,r.max+2));
+    }
     const remote=remotes.get(r.index);
     if(S.online&&!r.ai&&r!==p&&!lobby.players.some(u=>u.slot===r.index))r.ai=true;
     if(r.ai)updateAI(r,dt);

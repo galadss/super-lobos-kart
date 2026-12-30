@@ -1,5 +1,5 @@
 // Weight is a handling rating. Include the common chassis in the effective mass.
-export const mass=r=>.55+.08*(r.weight??5.5);
+export const mass=r=>(.55+.08*(r.weight??5.5))*(r.ballast>0?2:1);
 export function impulse(a,b,closing){
   const ia=a.shield>0?0:1/mass(a),ib=b.shield>0?0:1/mass(b);
   const share=ia+ib?ia/(ia+ib):.5;
