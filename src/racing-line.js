@@ -19,7 +19,7 @@ export function pickRacingLine(r, race, track, unitsPerSecond) {
       if (Math.abs(o.lane-lane) < o.width + KART_WIDTH/2) cost += 10;
     }
     for (const other of race.racers) {
-      if (other === r || other.finished || other.ejected) continue;
+      if (r.ghost || other.ghost || other === r || other.finished || other.ejected) continue;
       const delta = other.distance - r.distance;
       const gap = (delta - Math.round(delta / TAU)*TAU) * scale;
       if (gap < -18 || gap > sight) continue;

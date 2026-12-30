@@ -1,3 +1,4 @@
+import {blinkOff} from './knockout.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -28,6 +29,10 @@ export function racingDetail(scene,group,tint){
   proxy.visible=shadow.visible=false;
   scene.add(proxy,shadow);
   return function update(r,camera,low){
+    if(r&&blinkOff(r)){
+      group.visible=proxy.visible=shadow.visible=false;
+      return;
+    }
     const d=r?group.position.distanceToSquared(camera.position):Infinity;
     const simple=r&&!r.flying&&!r.ejected&&d>(r.edition?85:low?15:39)**2;
     proxy.visible=!!(simple&&d<(low?181:330)**2);

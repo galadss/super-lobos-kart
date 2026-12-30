@@ -126,6 +126,41 @@ export function createPowerFX(scene) {
   const shards = batch(part(new THREE.OctahedronGeometry(1), '#ffffff'), light, 12 * 18);
   const pose = new THREE.Object3D();
   const bursts = [];
+  // Eight original frames, 384 x 528. Each driver has an independent playback
+  // cursor but all sprites share one texture source.
+  const atlas=new THREE.TextureLoader().load('/ko.webp');
+  atlas.colorSpace=THREE.SRGBColorSpace;
+  atlas.magFilter=THREE.NearestFilter;
+  atlas.repeat.set(.25,.5);
+  const explosions=new Map();
+  function explode(position,index){
+    let sprite=explosions.get(index);
+    if(!sprite){
+      const map=atlas.clone();
+      sprite=new THREE.Sprite(new THREE.SpriteMaterial({map,depthWrite:false,toneMapped:false}));
+      sprite.renderOrder=5;
+      sprite.name='KO';
+      scene.add(sprite);
+      explosions.set(index,sprite);
+    }
+    sprite.position.copy(position);
+    sprite.position.y+=1.35;
+    sprite.visible=true;
+    sprite.userData.age=0;
+  }
+  function updateExplosions(dt){
+    for(const sprite of explosions.values()){
+      if(!sprite.visible)continue;
+      const age=sprite.userData.age;
+      sprite.userData.age+=dt;
+      if(age>=1.28){sprite.visible=false;continue}
+      const frame=Math.floor(age*6.25);
+      sprite.material.map.offset.set((frame%4)/4,frame<4?.5:0);
+      sprite.material.opacity=Math.min(1,(1.28-age)/.22);
+      const size=6.1+age*.6;
+      sprite.scale.set(size,size*528/384,1);
+    }
+  }
   const colors = {
     shield:0x41fff6, turbo:0x21bfff, banana:0xffe526, missile:0xff4b16, impact:0xffac50
   };
@@ -134,6 +169,7 @@ export function createPowerFX(scene) {
   function clear() {
     time = 0;
     bursts.length = 0;
+    for(const sprite of explosions.values())sprite.visible=false;
     for (const mesh of layers) {
       mesh.count = 0;
       mesh.visible = false;
@@ -141,6 +177,7 @@ export function createPowerFX(scene) {
   }
 
   function burst(position, type, anchor) {
+    if(type==='ko'){explode(position,anchor.index);return}
     if (bursts.length >= 12) bursts.shift();
     bursts.push({
       center:new THREE.Vector3().copy(position), anchor, age:0,
@@ -219,6 +256,7 @@ export function createPowerFX(scene) {
       fire(pose);
     }
     updateBursts(dt);
+    updateExplosions(dt);
     for (const mesh of layers) {
       mesh.visible = mesh.count > 0;
       if (!mesh.visible) continue;

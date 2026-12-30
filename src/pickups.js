@@ -94,10 +94,10 @@ export function stealBoxes(S,track,dt,onCollect,onSteal){
   for(const r of S.racers){
     if(!r.reserve||r.ejected||r.finished)continue;
     r.protectCargo=Math.max(0,(r.protectCargo||0)-dt);
-    if(r.free||r.protectCargo||r.shield>0)continue;
+    if(r.ghost||r.free||r.protectCargo||r.shield>0)continue;
     let nearest=Infinity,thief;
     for(const q of S.racers){
-      if(q.free||q===r||q.ejected||q.finished||!q.items.includes(null)||q.spinTime>0)continue;
+      if(q.ghost||q.free||q===r||q.ejected||q.finished||!q.items.includes(null)||q.spinTime>0)continue;
       const gap=(r.distance-q.distance)/TAU;
       const behind=(gap-Math.round(gap))*track.length;
       const index=Math.max(0,Math.min(r.reserve-1,Math.round((behind-spacing(0))/1.75)));

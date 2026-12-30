@@ -1,3 +1,4 @@
+import {canTarget} from './knockout.js';
 import {impulse} from './impacts.js';
 import {KART_WIDTH, KART_LENGTH} from './road.js';
 
@@ -71,7 +72,7 @@ function bumpRear(rear,front,closing){
 // Resolve every unique pair, including AI vs AI. The per-pair timers only
 // suppress repeated impact effects. Separation still runs on every step.
 export function resolveKartContacts(racers, track, pointAtRacer, time, onContact) {
-  const cars = racers.filter(r => !r.finished && !r.ejected)
+  const cars = racers.filter(canTarget)
     .map(r => footprint(r,pointAtRacer));
   for (let pass=0; pass<24; pass++) {
     let shifted = false;

@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import {angleDelta} from './handling.js';
 const values=['distance','lane','jumpY','heading','speed','trickTimer','boostTime','shield','recovery','driftTime','slideYaw','spin','spinTime','score','nitro','finishTime','ejectionSpin','stamina','slip','throttle','reserve','steals','collected','feats'];
-const flags=['finished','drifting','shortcut','nitroActive','ejected','ai','flying','falling','braking','flightSpent'];
+const flags=['finished','drifting','shortcut','nitroActive','ejected','ai','flying','falling','braking','flightSpent','ghost'];
 const items=['Turbo','Míssil','Banana','Lobinho'];
 const clamp=(n,lo,hi)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):0;
 const round=n=>Math.round(n*1e6)/1e6;
@@ -42,7 +42,7 @@ export function readRace(S,data,pointAt,fx){
       r.ejectionKartPosition.fromArray(flight[0]);
       r.ejectionDriverPosition.fromArray(flight[1]);
     }
-    if(r.ejected&&!oldEject)fx.burst(r.group.position,'impact',r);
+    if(r.ejected&&!oldEject)fx.burst(r.ejectionKartPosition,'ko',r);
     if(r.shield>0&&!oldShield)fx.burst(r.group.position,'shield',r);
     if(r.spinTime>0&&!oldSpin)fx.burst(r.group.position,'banana',r);
     r.group.visible=!r.finished;

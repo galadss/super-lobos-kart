@@ -1,3 +1,6 @@
+import {Vector3} from 'three';
+import {returnToRace,tickProtection,canTarget,blinkOff} from '../src/knockout.js';
+import {resolveKartContacts} from '../src/kart-contacts.js';
 import assert from 'node:assert/strict';
 import {Group} from 'three';
 import {drivers} from '../src/drivers.js';
@@ -96,6 +99,28 @@ assert.equal(client.racers[3].reserve,2);
 assert.equal(client.racers[3].slip,.32);
 assert(client.racers[4].flying);assert.equal(client.racers[4].stamina,1.42);
 assert(!client.crates[0].active);assert.equal(client.crates[0].respawn,4.5);
+// A remote KO should play only on the edge, even across repeated packets.
+const victim=host.racers[3],remote=client.racers[3],events=[];
+for(const r of [victim,remote]){
+  r.ejectionKartPosition=new Vector3(3,1,5);
+  r.ejectionDriverPosition=new Vector3();
+}
+victim.ejected=true;
+const sync=()=>readRace(client,packRace(host,false),null,{burst:(p,t)=>events.push(t)});
+sync();sync();assert.deepEqual(events,['ko']);
+victim.group.userData={ejectedSprite:{}};
+returnToRace(victim,{yaw:0},10);
+sync();
+assert(!remote.ejected&&remote.ghost&&remote.recovery===3&&remote.jumpY>0);
+assert(!canTarget(victim));
+const other=host.racers[2];
+resolveKartContacts([other,victim],{},r=>{
+  assert.notEqual(r,victim);return {x:0,y:0,z:0,yaw:0};
+},0,()=>assert.fail('Contato durante proteção'));
+tickProtection(victim,.3);assert(blinkOff(victim));
+tickProtection(victim,2.699);assert(!canTarget(victim));
+tickProtection(victim,.001);sync();
+assert(canTarget(victim)&&canTarget(remote)&&!blinkOff(remote));
 let loops=0;
 for(let i=0;i<32;i++){
   const track=createCircuit(i);

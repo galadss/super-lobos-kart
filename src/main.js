@@ -1,3 +1,4 @@
+import {KO_TIME,returnToRace,tickProtection,canTarget} from './knockout.js';
 import {jump,gravity,touchDown,releaseSuspension,mass} from './impacts.js';
 import {classify,showStandings,points} from './cup.js';
 import {previewSeconds,mountPreview,previewCamera,victoryLap} from './cinematic.js';
@@ -219,7 +220,7 @@ function createRacer(i,ai){
     boostTime:0, nitroActive:false, shield:0, contactUntil:new Float32Array(drivers.length),
     knockTime:0, knockSource:null, slideYaw:0, turnRate:0, heading:0, spin:0, spinTime:0,
     trackHitCooldown:0, rampCooldown:0, shortcut:false, hitTimer:0, recovery:0,
-    ejected:false, falling:false, ejectionTimer:0, ejectionSide:1, finished:false,
+    ejected:false, ghost:false, falling:false, ejectionTimer:0, ejectionSide:1, finished:false,
     ejectionKartPosition:new THREE.Vector3(), ejectionKartVelocity:new THREE.Vector3(),
     ejectionDriverPosition:new THREE.Vector3(), ejectionDriverVelocity:new THREE.Vector3(),
     reserve:0,protectCargo:0,steals:0,collected:0,feats:0,items:[i===1?'Turbo':null,null],nextUse:2.5,stamina:d.air,airRest:0,flying:false,flightSpent:false,
@@ -252,17 +253,19 @@ function placeRacer(r){
   r.group.userData.driver.visible=true;r.group.userData.ejectedSprite.visible=false;
   r.group.userData.body.material.emissive.set(r.shield>0?'#2fe8ff':'#000000');r.group.userData.body.material.emissiveIntensity=r.shield>0?.75:0;
 }
-function ejectRacer(r,side=1){
-  if(r.ejected || r.finished || !r.free)return false;
-  r.falling=true;
+function ejectRacer(r,side=1,missile=false){
+  if(r.ejected||r.finished||(missile?(r.ghost||r.shield>0):!r.free))return false;
+  r.falling=!missile;
+  r.ghost=false;r.recovery=0;r.shield=0;
   const p=racerPoint(r),out=new THREE.Vector3(Math.cos(p.yaw)*side,0,-Math.sin(p.yaw)*side),forward=new THREE.Vector3(Math.sin(p.yaw),0,Math.cos(p.yaw));
   r.travel=r.bearing=null;r.heading=0;r.slip=r.driftSide=0;
-  r.ejected=true;r.flying=false;r.ejectionTimer=1.18;r.ejectionSide=side;r.ejectionSpin=0;r.ejectionGround=p.y;
+  r.ejected=true;r.flying=false;r.ejectionTimer=KO_TIME;r.ejectionSide=side;r.ejectionSpin=0;
   r.knockSource=null; r.knockTime=0; r.spinTime=0; r.spin=0;
   r.turnRate=0; r.heading=0; r.slideYaw=0; r.boostTime=0; r.nitroActive=false;
-  const launch=r.falling?Math.max(8,(11-side*r.lane)*2):(9.6-side*r.lane)*1.45;
-  const forwardSpeed=r.falling?Math.min(16,r.speed*2):r.ai ? Math.min(94,r.speed*speedScale*.84) : 5;
-  r.ejectionKartPosition.set(r.free.x,r.free.y+.08,r.free.z);
+  const launch=r.falling?2:1.3;
+  const forwardSpeed=Math.min(3,r.speed*.6);
+  r.ejectionKartPosition.set(p.x,p.y+r.jumpY+.08,p.z);
+  r.ejectionGround=r.ejectionKartPosition.y;
   r.ejectionKartVelocity.copy(out).multiplyScalar(launch).addScaledVector(forward,forwardSpeed);
   r.ejectionKartVelocity.y=r.falling?1:5.8;
   r.ejectionDriverPosition.copy(r.ejectionKartPosition).add(new THREE.Vector3(0,1.25,0));
@@ -271,14 +274,15 @@ function ejectRacer(r,side=1){
   r.free=null;r.surfaceV=null;
   r.speed=0; r.pushSpeed=0; r.steerSpeed=0; r.drifting=false; r.driftTime=0; r.trickTimer=0;
   r.grounded=false;r.group.userData.driver.visible=r.falling;r.group.userData.ejectedSprite.visible=true;
-  if(!r.ai)tell(r,'FORA DA PISTA!',1.45);
+  if(!r.ai)tell(r,missile?'NOCAUTE POR MÍSSIL!':'FORA DA PISTA!',KO_TIME);
   return true;
 }
 function updateEjection(r,dt){
   r.ejectionTimer-=dt;r.ejectionSpin+=dt*10;r.ejectionKartVelocity.y-=18*dt;r.ejectionDriverVelocity.y-=19*dt;
   for(const v of [r.ejectionKartVelocity,r.ejectionDriverVelocity]){v.x*=Math.pow(.985,dt*60);v.z*=Math.pow(.985,dt*60)}
   r.ejectionKartPosition.addScaledVector(r.ejectionKartVelocity,dt);r.ejectionDriverPosition.addScaledVector(r.ejectionDriverVelocity,dt);
-  const impactY=trackWorld.ground(r.ejectionKartPosition.x,r.ejectionKartPosition.z)+.08;
+  const terrain=trackWorld.ground(r.ejectionKartPosition.x,r.ejectionKartPosition.z)+.08;
+  const impactY=r.falling?terrain:Math.max(terrain,r.ejectionGround);
   if(r.ejectionKartPosition.y<impactY){
     r.ejectionKartPosition.y=impactY;
     r.ejectionKartVelocity.multiplyScalar(.54);
@@ -297,6 +301,11 @@ function updateEjection(r,dt){
       r.distance=r.laps*TAU+recover.phase-phaseUnits(20);
     }
     if (r.shortcut && forkProgress(r.distance,S.secret)<0) r.shortcut=false;
+    const loop=racerPoint(r).loop;
+    if(loop){
+      r.distance=Math.floor(r.distance/TAU)*TAU+loop.entry-phaseUnits(65);
+      r.shortcut=false;
+    }
     // Prefer a clear lane near the collision rather than landing in traffic.
     const offset = roadOffset(r,S.secret);
     const cost = lane => {
@@ -311,11 +320,8 @@ function updateEjection(r,dt){
     };
     r.targetLane = r.lane = LANE_CENTERS.reduce((a,b)=>cost(a)<=cost(b)?a:b);
     r.previousDistance=r.distance;
-    r.bearing=r.travel=racerPoint(r).yaw;
-    r.falling=r.ejected=false; r.speed=r.max*.43; r.hitTimer=.18; r.recovery=1.4; r.trackHitCooldown=.85;
-    r.bounces=r.rebound=0;r.grounded=true;r.flightSpent=false; r.jumpY=0; r.verticalVelocity=0;
-    r.group.userData.ejectedSprite.visible=false;
-    if(!r.ai){tell(r,'DE VOLTA À PISTA',1);}
+    returnToRace(r,racerPoint(r),speedScale);
+    if(!r.ai){tell(r,'DE VOLTA À PISTA  •  INVENCÍVEL POR 3 S',1);}
   }
 }
 const keys=Object.create(null);
@@ -672,7 +678,7 @@ function useItem(slot,p=S.racers[S.selected]){
     powerFX.burst(p.group.position,'turbo',p);
     tell(p,'TURBO ATIVADO');
   } else if(item==='Míssil'){
-    const target=S.racers.filter(r=>r!==p && !r.ejected && !r.finished &&
+    const target=S.racers.filter(r=>r!==p && canTarget(r) &&
       r.distance>p.distance && r.distance-p.distance<phaseUnits(145) &&
       r.shortcut===p.shortcut).sort((a,b)=>a.distance-b.distance)[0];
     if(!target){tell(p,'SEM ALVO À FRENTE   •   MÍSSIL GUARDADO');return}
@@ -706,7 +712,7 @@ function updateMissiles(dt){
   S.missiles=S.missiles.filter(m=>{
     const {target,owner}=m;
     m.age+=dt;
-    if(target.ejected || target.finished || target.shortcut!==owner.shortcut){
+    if(!canTarget(target) || target.shortcut!==owner.shortcut){
       powerFX.burst(m.position,'missile');
       tell(owner,'ALVO PERDIDO');
       return false;
@@ -725,17 +731,10 @@ function updateMissiles(dt){
     m.direction.set(x-m.position.x,y-m.position.y,z-m.position.z).normalize();
     m.position.set(x,y,z);
     if(t<1)return true;
-    const blocked=target.shield>0;
-    powerFX.burst(m.position,blocked?'shield':'missile',target);
-    if(blocked)tell(owner,'ESCUDO ABSORVEU O MÍSSIL');
-    else if(target.recovery<=0){
-      target.knockSource=owner;
-      target.pushSpeed=(target.lane>=0?1:-1)*10;
-      target.knockTime=.45;
-      target.spinTime=.68;target.speed*=.54;target.drifting=false;target.driftTime=0;
-      tell(target,'MÍSSIL!   RECUPERE A DIREÇÃO');
-      tell(owner,'MÍSSIL   •   '+target.name.toUpperCase()+' GIROU!');
-    }else tell(owner,'PILOTO EM RECUPERAÇÃO');
+    if(target.shield>0){
+      powerFX.burst(m.position,'shield',target);
+      tell(owner,'ESCUDO ABSORVEU O MÍSSIL');
+    }else knockOut(target,owner,target.lane>=0?1:-1,true);
     return false;
   });
 }
@@ -760,7 +759,7 @@ function showEffects(p){
   if(p.reserve)active.push('▣ '+p.reserve+' EM RESERVA');
   if(p.shield>0)active.push('LOBINHO '+sec(p.shield));
   if(p.boostTime>0)active.push('TURBO '+sec(p.boostTime));
-  if(p.recovery>0)active.push('PROTEÇÃO '+sec(p.recovery));
+  if(p.recovery>0)active.push((p.ghost?'INVENCÍVEL ':'PROTEÇÃO ')+sec(p.recovery));
   setText('#effect-time',active.join('   ·   '));
   setText('#score',p.score ? p.score+' PTS' : '');
 }
@@ -816,7 +815,7 @@ function updateTrackInteractions(p,dt){
     if(p.speed<3.75&&pitch<Math.PI*1.1){
       p.distance=Math.floor(p.distance/TAU)*TAU+loop.entry-phaseUnits(65);
       p.previousDistance=p.distance;p.bearing=p.travel=null;p.heading=0;p.lane=0;
-      p.speed=2;p.boostTime=0;p.knockTime=0;p.recovery=1.3;
+      p.speed=2;p.boostTime=0;p.knockTime=0;p.recovery=Math.max(p.recovery,1.3);
       tell(p,'POUCA VELOCIDADE  •  USE O ACELERADOR',1.35);
     }
     return;
@@ -930,13 +929,13 @@ function raceMessage(text,seconds=1.15){
   S.messageTime=seconds;
 }
 
-function knockOut(victim,attacker,side){
-  if(!ejectRacer(victim,side))return false;
-  powerFX.burst(victim.group.position,'impact',victim);
+function knockOut(victim,attacker,side,missile=false){
+  if(!ejectRacer(victim,side,missile))return false;
+  powerFX.burst(victim.ejectionKartPosition,'ko',victim);
   if(attacker && !attacker.ai){
     attacker.feats|=feat.impact;attacker.score+=250;
     attacker.nitro=clamp(attacker.nitro+24,0,100);
-    tell(attacker,victim.name.toUpperCase()+' FORA DA PISTA!   +250   NITRO +24',1.65);
+    tell(attacker,victim.name.toUpperCase()+' NOCAUTEADO!   +250   NITRO +24',1.65);
     S.bump=.22;
   }
   return true;
@@ -1011,7 +1010,7 @@ function stepRace(p,input,dt){
     r.hitTimer=Math.max(0,r.hitTimer-dt);
     r.boostTime=Math.max(0,r.boostTime-dt);
     r.shield=Math.max(0,r.shield-dt);
-    r.recovery=Math.max(0,r.recovery-dt);
+    tickProtection(r,dt);
     const remote=remotes.get(r.index);
     if(S.online&&!r.ai&&r!==p&&!lobby.players.some(u=>u.slot===r.index))r.ai=true;
     if(r.ai)updateAI(r,dt);
@@ -1365,7 +1364,7 @@ if(import.meta.env.DEV){
     return JSON.stringify({mode:S.view,paused:S.paused,track:currentTrack.name,
       ...(S.view==='race'&&p?{
         time:S.time,countdown:S.countdown,lap:ui.querySelector('#lap').textContent,
-        position:raceOrder().indexOf(p)+1,player:{index:p.index,rider:p.rider,free:!!p.free,y:p.group.position.y,ejected:p.ejected,gate:p.nextGate,missed:p.missed,frame:p.group.userData.driver.userData.direction,speed:Math.round(p.speed*20),
+        position:raceOrder().indexOf(p)+1,player:{index:p.index,rider:p.rider,free:!!p.free,y:p.group.position.y,ejected:p.ejected,ghost:p.ghost,recovery:p.recovery,gate:p.nextGate,missed:p.missed,frame:p.group.userData.driver.userData.direction,speed:Math.round(p.speed*20),
           x:p.group.position.x,z:p.group.position.z,heading:p.heading,lane:p.lane,phase:p.distance,
           drifting:p.drifting,driftSide:p.driftSide,slip:p.slip,turnRate:p.turnRate,wheelAngle:p.group.userData.controls.angle,
           boostTime:p.boostTime,nitroActive:p.nitroActive,weight:p.weight,bounces:p.bounces||0,maxSpeed:Math.round(p.max*20),flight:p.flying,stamina:p.stamina,jump:p.jumpY,score:p.score,
