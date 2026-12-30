@@ -1,3 +1,4 @@
+import {classify,showStandings,points} from './cup.js';
 import {previewSeconds,mountPreview,previewCamera,victoryLap} from './cinematic.js';
 import {cockpit} from './steering.js';
 import {racingDetail} from './race-lod.js';
@@ -14,7 +15,7 @@ import {resolveKartContacts} from './kart-contacts.js';
 import {pickRacingLine} from './racing-line.js';
 import {createImpactSparks} from './impact-sparks.js';
 import {buildCircuitWorld,disposeCircuitWorld} from './track-world.js';
-import {grandPrixMarkup,courseMarkup} from './championship-ui.js';
+import {modesMarkup,grandPrixMarkup,courseMarkup} from './championship-ui.js';
 import './championship.css';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import '@fontsource/barlow-condensed/latin-700.css';
@@ -449,7 +450,7 @@ function option(action,title,detail,num,cls=''){return'<button class="menu-optio
 function bind(){
   ui.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>act(b.dataset.action)));
   ui.querySelectorAll('[data-pilot]').forEach(b=>b.addEventListener('click',()=>{S.pick=Number(b.dataset.pilot);S.previewEdition=Number(b.dataset.edition);renderCharacters()}));
-  ui.querySelectorAll('[data-gp]').forEach(b=>b.addEventListener('click',()=>{setCircuit(Number(b.dataset.gp)*4);S.championship=false;renderCourse()}));
+  ui.querySelectorAll('[data-gp]').forEach(b=>b.addEventListener('click',()=>{setCircuit(Number(b.dataset.gp)*4);if(S.championship)act('start-cup');else renderCourse()}));
   ui.querySelectorAll('[data-circuit]').forEach(b=>b.addEventListener('click',()=>{S.championship=false;setCircuit(Number(b.dataset.circuit));renderCharacters()}));
   focusStyle()
 }
@@ -457,11 +458,12 @@ function act(a){
   if(a==='online'){goOnline();return}
   if(a==='results-course' && S.online){S.online=false;goOnline();return}
   if(a==='achievements'||a==='guide')renderInfo(a);
-  else if(a==='solo')renderGrandPrix();
+  else if(a==='solo'){S.championship=false;setView('course');S.focus=0;ui.innerHTML=modesMarkup();bind();refreshController()}
+  else if(a==='single-track'||a==='cup-mode'){S.championship=a==='cup-mode';renderGrandPrix()}
   else if(a==='quick'){S.championship=false;startRace()}
   else if(a==='options'){S.optionReturn=S.paused?'pause':'home';renderOptions()}
   else if(a==='back-options'){S.optionReturn==='pause'?(renderRaceHUD(),renderPause()):renderHome()}
-  else if(a==='start-cup'){S.championship=true;S.cupScores=drivers.map(()=>0);setCircuit(S.gpIndex*4);S.round=0;renderCharacters()}
+  else if(a==='start-cup'){S.championship=true;S.stages=[];S.cupScores=drivers.map(()=>0);setCircuit(S.gpIndex*4);S.round=0;renderCharacters()}
   else if(a==='next-round'){setCircuit(S.gpIndex*4+S.round+1);startRace()}
   else if(a==='editions'){
     if(S.previewEdition){S.previewEdition=0;S.pick=S.selected}
@@ -474,7 +476,7 @@ function act(a){
     S.selected=S.pick;S.edition=S.previewEdition;
     openGarage(S.selected);
   }
-  else if(a==='return-gp')renderGrandPrix();
+  else if(a==='return-gp'||(S.championship&&['return-course','results-course','exit'].includes(a)))renderGrandPrix();
   else if(a==='return-course'||a==='results-course'||a==='exit'){S.championship=false;renderCourse()}
   else if(a==='home')renderHome();
   else if(a==='resume'){S.paused=false;renderRaceHUD()}
@@ -536,7 +538,7 @@ function renderHome(){
  bind();
  refreshController();
 }
-function renderGrandPrix(){setView('course');S.focus=0;ui.innerHTML=grandPrixMarkup();bind();refreshController()}
+function renderGrandPrix(){setView('course');S.focus=0;ui.innerHTML=grandPrixMarkup(S.championship);bind();refreshController()}
 function renderCourse(){setView('course');S.focus=0;ui.innerHTML=courseMarkup(S.gpIndex);bind();refreshController()}
 function renderCharacters(){
   S.pick??=S.selected;S.previewEdition??=0;
@@ -567,22 +569,32 @@ function renderPause(){S.paused=true;const o=document.createElement('div');o.cla
 function renderResults(){
   S.score=S.racers[S.selected].score;
   setView('results');
-  const results=raceOrder(),points=[15,12,10,8,6,5,4,3,2];
-  if(S.championship)results.forEach((r,i)=>S.cupScores[r.index]+=points[i]);
+  const results=raceOrder();
+  let order=results;
+  if(S.championship){
+    S.stages[S.round]=results.map(r=>r.index);
+    const {totals,ranking}=classify(S.stages);
+    S.cupScores=totals;
+    if(S.round===3)order=ranking.map(i=>S.racers[i]);
+  }
   const finalCup=S.championship&&S.round===3;
-  const order=finalCup?[...results].sort((a,b)=>S.cupScores[b.index]-S.cupScores[a.index]||results.indexOf(a)-results.indexOf(b)):results;
-  const hero=results[0];
+  const hero=S.championship&&!finalCup?S.racers[S.selected]:order[0];
   S.parade={time:0,kart:hero.group,lane:hero.lane};
   deployWings(hero.group,0);
   document.body.classList.remove('nitro-active');
-  const top=order.slice(0,3),step=(r,n)=>'<div class="podium-step step-'+n+'"><img class="winning-kart" src="/riders/'+r.rider+'-card.webp" alt=""><span class="medal">'+['','🥇','🥈','🥉'][n]+'</span><b>'+r.name+'</b><small>'+(finalCup?S.cupScores[r.index]+' PONTOS':r.finished?formatTime(r.finishTime):'VOLTA '+clamp(r.laps+1,1,3))+'</small><strong>'+n+'</strong></div>';
+  const top=order.slice(0,3),step=(r,n)=>'<div class="podium-step step-'+n+'"><img class="winning-kart" src="/riders/'+r.rider+'-card.webp" alt=""><span class="medal">'+['','🥇','🥈','🥉'][n]+'</span><b>'+r.name+'</b><small>'+(finalCup?S.cupScores[r.index]+' PONTOS':S.championship?'+'+points[n-1]+' PTS':r.finished?formatTime(r.finishTime):'VOLTA '+clamp(r.laps+1,1,3))+'</small><strong>'+n+'</strong></div>';
   const earned=spectator?[]:progress.finish(S.racers[S.selected],S.circuitIndex,S.online,
     results[0].index===S.selected,finalCup&&order[0].index===S.selected);
   const next=S.championship&&!finalCup;
-  S.resultsDelay=!S.online&&!next?12:0;
+  S.resultsDelay=S.online||finalCup?0:next?15:12;
   S.focus=0;
-  ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>RESULTADO</small></b></div></div><main class="panel result-panel"><div class="eyebrow">'+(finalCup?'CLASSIFICAÇÃO FINAL':currentTrack.name.toUpperCase())+'　 /　 '+(S.championship?'GRAND PRIX':'CORRIDA')+'</div><h1>'+(finalCup?'Pódio do Grand Prix.':'A matilha chegou.')+'</h1><p class="panel-lede">'+(top[0].index===S.selected?'Você conquistou o topo.':'A próxima volta é sua.')+'</p><div class="podium">'+step(top[1],2)+step(top[0],1)+step(top[2],3)+'</div><div class="result-summary"><span>TEMPO FINAL <b>'+formatTime(S.time)+'</b></span><span>'+(S.championship?'SEUS PONTOS':'PONTOS DE AÇÃO')+' <b>'+(S.championship?S.cupScores[S.selected]:S.score)+'</b></span></div><button class="primary-cta" data-action="'+(next?'next-round':'results-course')+'">'+(S.online?'VOLTAR ÀS SALAS':next?'PRÓXIMA ETAPA':'VOLTAR AOS PERCURSOS')+' <span id="return-time">→</span></button></main>';
+  ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>RESULTADO</small></b></div></div><main class="panel result-panel"><div class="eyebrow">'+(finalCup?'CLASSIFICAÇÃO FINAL':currentTrack.name.toUpperCase())+'　 /　 '+(S.championship?'GRAND PRIX · '+(S.round+1)+'/4':'CORRIDA')+'</div><h1>'+(finalCup?'🏆 Campeão do Grand Prix':'A matilha chegou.')+'</h1><p class="panel-lede">'+(top[0].index===S.selected?'Você conquistou o topo.':'A próxima volta é sua.')+'</p><div class="podium">'+step(top[1],2)+step(top[0],1)+step(top[2],3)+'</div><div class="result-summary"><span>TEMPO FINAL <b>'+formatTime(S.time)+'</b></span><span>'+(S.championship?'SEUS PONTOS':'PONTOS DE AÇÃO')+' <b>'+(S.championship?S.cupScores[S.selected]:S.score)+'</b></span></div><button class="primary-cta" data-action="'+(next?'next-round':'results-course')+'">'+(S.online?'VOLTAR ÀS SALAS':next?'PRÓXIMA ETAPA':finalCup?'VOLTAR AOS GRAND PRIX':'VOLTAR AOS PERCURSOS')+' <span id="return-time">→</span></button></main>';
   const rewards=editions.filter(e=>earned.includes(trophies[e.trophy][0]));
+  if(S.championship){
+    const panel=ui.querySelector('.result-panel');
+    if(finalCup)panel.querySelector('h1').textContent='🏆 '+top[0].name+' venceu!';
+    showStandings(panel,S.stages,S.racers,S.selected);
+  }
   if(rewards.length)ui.querySelector('.result-panel .panel-lede').textContent='Desbloqueio • '+rewards.map(e=>e.name).join(' e ');
   bind();refreshController()
 }
@@ -611,7 +623,7 @@ function activateFocus(){
     focusStyle();
   }
 }
-function goBack(){if(S.view==='garage'){garage.back();return}if(S.view==='lobby'){lobby.back();return}if(S.view==='results'&&S.online){act('results-course');return}if(S.view==='home')return;if(S.view==='race'){togglePause();return}if(S.view==='options'){S.optionReturn==='pause'?(renderRaceHUD(),renderPause()):renderHome();return}if(S.view==='characters'){renderCourse();return}if(S.view==='course'&&ui.querySelector('.circuit-grid')){renderGrandPrix();return}renderHome()}
+function goBack(){if(S.view==='garage'){garage.back();return}if(S.view==='lobby'){lobby.back();return}if(S.view==='results'&&S.online){act('results-course');return}if(S.view==='home')return;if(S.view==='race'){togglePause();return}if(S.view==='options'){S.optionReturn==='pause'?(renderRaceHUD(),renderPause()):renderHome();return}if(S.view==='characters'){act('return-course');return}if(S.view==='course'&&ui.querySelector('[data-gp]')){act('solo');return}if(S.view==='course'&&ui.querySelector('.circuit-grid')){renderGrandPrix();return}renderHome()}
 function togglePause(){if(S.view!=='race')return;
   resetTouch();tapped.clear();
   if(lobby.active){
@@ -1142,7 +1154,7 @@ function updateRace(dt,pad){
     const steps=Math.max(1,Math.ceil(dt*144));
     for(let i=0;i<steps&&!done;i++){
       boosting=stepRace(p,input,dt/steps);
-      done=S.racers.some(r=>r.finished&&(!S.online||!r.ai));
+      done=S.championship?p.finished:S.racers.some(r=>r.finished&&(!S.online||!r.ai));
     }
     if(S.online&&(netClock>=1/25||done)){lobby.broadcast(packRace(S,done));netClock=0}
   }
@@ -1318,7 +1330,7 @@ function frame(now){
   if(S.view==='results'&&S.resultsDelay>0&&!document.hidden){
     S.resultsDelay=Math.max(0,S.resultsDelay-elapsed);
     setText('#return-time',Math.ceil(S.resultsDelay)+' s →');
-    if(!S.resultsDelay)act('results-course');
+    if(!S.resultsDelay)act(S.championship&&S.round<3?'next-round':'results-course');
   }
   if(S.view==='race'&&!S.paused)updateRace(dt,pad);
   if(S.view==='race'&&S.paused&&pad.pad){

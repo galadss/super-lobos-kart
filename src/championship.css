@@ -59,3 +59,17 @@
   .gp-copy small,.circuit-copy span { font-size: 8px; }
   .circuit-copy { padding: 6px; }
 }
+
+.panel.content-panel.championship-panel.mode-choice{top:max(54px,calc(50dvh - 130px));bottom:auto;transform:translateX(50%)}
+.mode-choice .gp-card{min-height:clamp(72px,17vh,135px)}
+.championship-panel.mode-choice .gp-grid{margin:3vh 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tour-table,.result-panel.expanded :is(.podium,.result-summary,.panel-lede){display:none}
+.expanded .tour-table{display:grid;grid-template-columns:16% 1fr 17% 14%;font-size:clamp(11px,1.85vh,17px);margin:1vh 0;text-align:right;gap:.32vh 0}
+.tour-table div{display:contents}
+.tour-table b,.tour-table span{padding:.18vh .4vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tour-table :nth-child(2){text-align:left}
+.tour-table b{font-size:.78em;color:#89ccdf}
+.tour-table .your-row span{background:#13516a;color:#8bffff}
+.result-panel .tour-toggle{display:block;min-height:0;width:100%;margin-top:5px;padding:.65vh;font-size:clamp(11px,1.7vh,17px);text-align:center}
+@media(max-width:630px) and (orientation:portrait){.championship-panel.mode-choice .gp-grid{grid-template-columns:1fr}}
+@media(max-height:480px){.expanded .tour-table{gap:0;line-height:1.1}.mode-choice .gp-card{min-height:52px}}

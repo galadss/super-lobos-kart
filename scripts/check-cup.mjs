@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {classify} from '../src/cup.js';
+const a=[0,1,2,3,4,5,6,7,8],b=[1,0,...a.slice(2)];
+assert.deepEqual(classify([a]).totals,[10,8,7,6,5,4,3,2,1]);
+assert.equal(classify([a,a,a,a]).totals[0],40);
+assert.equal(classify([a,a,a,b]).ranking[0],0);
+assert.equal(classify([a,b,a,b]).ranking[0],1);
+const third=[2,1,0,...a.slice(3)],fourth=[3,1,2,0,...a.slice(4)];
+assert.equal(classify([a,a,third,fourth]).ranking[0],0);
+console.log('Grand Prix OK — pontos, 4 etapas, vitórias e desempate.');
