@@ -1,4 +1,4 @@
-import {solids,roadIndex} from './world-contact.js';
+import {solids,roadIndex,roadSweep} from './world-contact.js';
 import {makeGates} from './checkpoints.js';
 import {asphalt,roadside} from './lighting.js';
 import {inTunnel} from './environment.js';
@@ -84,14 +84,17 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
     }
     a=b;
   }
+  let sweep;
   for(const [mat,{positions,indices}] of layers){
     const geometry=new THREE.BufferGeometry();
     geometry.setIndex(indices);
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.computeVertexNormals();
     if(mat===road)geometry.setAttribute('laneUV',new THREE.Float32BufferAttribute(uv,3));
+    if(mat===road)sweep=roadSweep(track,shortcut,geometry);
     tileSurface(parent,geometry,mat);
   }
+  return sweep;
 }
 
 function instanceBoxes(parent,items,mat,solid) {
@@ -348,7 +351,7 @@ export function buildCircuitWorld(track,scene) {
     road:asphalt(material(theme.road,track.theme==='sea'?.21:track.loops.length?.27:.025),track),edge:material(theme.edge,.18),
     light:material('#e6f4ff',track.loops.length?.25:0),dark:material(theme.dark)
   };
-  pavement(root,track,shortcut,paint);
+  const sweep=pavement(root,track,shortcut,paint);
   markings(root,track,shortcut,paint);
   roadside(root,track,instanceBoxes,material);
 
@@ -423,7 +426,7 @@ export function buildCircuitWorld(track,scene) {
   }
   instanceBoxes(root,beams,material('#16efff',2));
   instanceBoxes(root,lines,material('#60fcff',1.5));
-  return {root,ramps,obstacles,crates,shortcut,update,gates,ground:landscape.height,
+  return {root,ramps,obstacles,crates,shortcut,update,gates,sweep,ground:landscape.height,
     collision:solids(root),surface:roadIndex(track,shortcut),view:viewDistance(root)};
 }
 export function disposeCircuitWorld(root,scene) {

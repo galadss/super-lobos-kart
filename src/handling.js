@@ -197,8 +197,12 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
     next.y+=r.verticalVelocity*dt;
     r.airTime=0;r.jumpCharge=.48;r.flightSpent=false;
   }
-  const landed=surface&&prev.y>=surface.y-Math.max(.12,step*1.5)&&next.y<=surface.y+.008&&
-    (r.verticalVelocity<=0||prev.y>surface.y);
+  // Sweep the entire displacement before accepting the end point. The
+  // fallback handles sub-pixel seams between analytical and rendered heights.
+  const crossing=airborne&&world.sweep?.(prev,next);
+  if(crossing)surface=crossing;
+  const landed=crossing||(surface&&prev.y>=surface.y-Math.max(.12,step*1.5)&&next.y<=surface.y+.008&&
+    (r.verticalVelocity<=0||prev.y>surface.y));
   if(surface&&!crest&&(!airborne||landed)){
     const delta=angleDelta(surface.phase,r.distance);
     r.distance+=delta;

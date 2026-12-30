@@ -66,6 +66,52 @@ export function solids(root){
   };
 }
 
+// Continuous tyre contact. Use the very same triangles and longitudinal
+// coordinates as the renderer, even where the two branches meet.
+export function roadSweep(track,fork,geometry){
+  const {position,laneUV}=geometry.attributes,indices=geometry.index.array;
+  const grid=new Map(),tri=new T.Triangle(),box=new T.Box3();
+  function read(i){
+    tri.a.fromBufferAttribute(position,indices[i]);
+    tri.b.fromBufferAttribute(position,indices[i+1]);
+    tri.c.fromBufferAttribute(position,indices[i+2]);
+  }
+  for(let i=0;i<indices.length;i+=3){
+    read(i);box.setFromPoints([tri.a,tri.b,tri.c]);
+    insert(grid,i,box.min.x-.01,box.min.z-.01,box.max.x+.01,box.max.z+.01);
+  }
+  const ray=new T.Ray(),contact=new T.Vector3(),weights=new T.Vector3();
+  return (from,to)=>{
+    ray.origin.set(from.x,from.y+.025,from.z);
+    ray.direction.set(to.x-from.x,to.y-from.y,to.z-from.z);
+    const length=ray.direction.length();
+    if(length<1e-8)return null;
+    ray.direction.divideScalar(length);
+    let first=length+.00001,result=null;
+    for(let x=Math.floor(Math.min(from.x,to.x)/cell);x<=Math.floor(Math.max(from.x,to.x)/cell);x++)
+    for(let z=Math.floor(Math.min(from.z,to.z)/cell);z<=Math.floor(Math.max(from.z,to.z)/cell);z++){
+      const list=grid.get(x*65536+z);
+      if(!list)continue;
+      for(const i of list){
+        read(i);
+        // One-sided: rising through a bridge from below must not snap to its top.
+        if(!ray.intersectTriangle(tri.a,tri.b,tri.c,true,contact))continue;
+        const d=contact.distanceTo(ray.origin);
+        if(d>first||d<1e-6)continue;
+        tri.getBarycoord(contact,weights);
+        const interpolate=axis=>weights.x*laneUV.getComponent(indices[i],axis)+
+          weights.y*laneUV.getComponent(indices[i+1],axis)+weights.z*laneUV.getComponent(indices[i+2],axis);
+        const phase=track.phaseForUnits(interpolate(1)),u=interpolate(0);
+        const shift=fork.offset((phase-fork.entry)/(fork.exit-fork.entry));
+        const shortcut=shift<0&&u<shift/2;
+        first=d;
+        result={phase,shortcut,lane:shortcut?u-shift:u,y:contact.y-.025};
+      }
+    }
+    return result;
+  };
+}
+
 // Index both ribbons separately. A flying kart has no prescribed section;
 // landing is resolved against the road below its actual world position.
 export function roadIndex(track,fork){
