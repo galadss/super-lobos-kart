@@ -1,0 +1,8 @@
+.track-preview~*:not(.pause-overlay){visibility:hidden}
+.track-preview{position:absolute;inset:0;pointer-events:none;color:white;background:linear-gradient(#020c1a 6%,transparent 6%,transparent 56%,#010a17da 94%,#020c1a 94%);font:bold clamp(11px,1.6vh,20px) system-ui;letter-spacing:.16em}
+.track-preview header,.track-preview div{position:absolute;left:6%;top:2%}
+.track-preview div{top:auto;bottom:12%;max-width:65%;border-left:4px solid #46eaff;padding-left:2vw}
+.track-preview small{color:#7ef6ff}
+.track-preview strong{display:block;font:italic 900 clamp(21px,min(6vw,8vh),90px)/1.1 system-ui;text-transform:uppercase;letter-spacing:-.04em}
+.track-preview button{pointer-events:auto;position:absolute;right:5%;bottom:12%;padding:1em;background:#041527c9;color:white;border:1px solid #75defb;cursor:pointer;text-transform:uppercase}
+.track-preview i{position:absolute;bottom:6%;width:100%;height:3px;left:0;background:#42e9ff;transform-origin:left}

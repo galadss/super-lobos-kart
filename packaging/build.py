@@ -29,7 +29,7 @@ def windows():
 
 def linux():
     control='''Package: super-lobos-kart
-Version: 1.5.2
+Version: 1.5.3
 Architecture: all
 Maintainer: Super Lobos Kart <253448021+galadss@users.noreply.github.com>
 Depends: python3, chromium | chromium-browser | google-chrome-stable | microsoft-edge-stable

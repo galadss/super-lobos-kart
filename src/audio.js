@@ -127,6 +127,7 @@ export function createAudio(){
         if(requested===id){buffer=data;loaded=id}
       }).catch(console.warn);
     }
+    if(S.countdown>3)return;
     const countdown=Math.ceil(S.countdown);
     if(countdown!==previous.countdown){
       if(countdown)pulse(640,640,.21,.33);

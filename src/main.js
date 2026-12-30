@@ -1,3 +1,4 @@
+import {previewSeconds,mountPreview,previewCamera} from './cinematic.js';
 import {cockpit} from './steering.js';
 import {racingDetail} from './race-lod.js';
 import {riderPlane,dress,faceCamera} from './rider.js';
@@ -339,6 +340,7 @@ window.addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(e.repeat || S.view!=='race')return;
   if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}
+  if(!S.online&&!S.paused&&S.countdown>3&&e.code==='Enter')S.countdown=3;
   if(S.paused || S.countdown>0)return;
   if(e.code==='Space'||e.code==='KeyF')tapped.add(e.code);
   if(e.code==='KeyQ'||e.code==='Digit1')useItem(0);
@@ -549,6 +551,7 @@ function renderRaceHUD(){
   const player=S.racers[S.selected];
   minimap=mountHUD(ui,player,currentTrack,S.secret,mixer,togglePause);
   mountControls(ui,useItem,tapped);
+  mountPreview(ui,S,currentTrack);
   if(S.online){
     const status=document.createElement('span');status.className='online-info';
     ui.querySelector('.race-interface').appendChild(status);
@@ -622,7 +625,7 @@ function startRace(){
   mixer.reset();
   garage.close();
   S.gpIndex=currentTrack.gpIndex; S.round=currentTrack.round; S.circuitIndex=currentTrack.index;
-  S.hazards=[]; S.missiles=[]; S.time=0; S.countdown=3; S.nitro=26; S.score=0;
+  S.hazards=[]; S.missiles=[]; S.time=0; S.countdown=3+previewSeconds; S.nitro=26; S.score=0;
   powerFX.clear();
   S.message=''; S.messageTime=0; S.paused=false; S.lookBack=false; S.bump=0;
   tapped.clear();
@@ -1089,11 +1092,12 @@ function updateRace(dt,pad){
   if(client)interpolatePack(S,dt);
   netClock+=dt;
   if(S.countdown>0){
+    if(!S.online&&S.countdown>3&&pad.just?.has(0))S.countdown=3;
     if(!client)S.countdown=Math.max(0,S.countdown-dt);
     if(S.online&&!client&&netClock>.08){lobby.broadcast(packRace(S,false));netClock=0}
     if(client){S.racers.forEach(placeRacer);updateReadouts(p)}
     const c=document.querySelector('#count');
-    if(c){c.textContent=S.countdown>0?String(Math.ceil(S.countdown)):'VAI!';c.classList.toggle('go',S.countdown<=0)}
+    if(c){c.textContent=S.countdown>3?'':S.countdown>0?String(Math.ceil(S.countdown)):'VAI!';c.classList.toggle('go',S.countdown<=0)}
     return;
   }
   if(S.time>.75){
@@ -1162,7 +1166,10 @@ function updateRace(dt,pad){
 }
 function setText(s,v){const e=document.querySelector(s);if(e&&e.textContent!==v)e.textContent=v}
 function updateCamera(dt){
-  if(S.view==='race'&&S.racers[S.selected]){
+  const overlay=ui.querySelector('.track-preview');
+  if(S.countdown<=3)overlay?.remove();
+  if(S.view==='race'&&S.countdown>3)previewCamera(camera,currentTrack,S.countdown,overlay);
+  else if(S.view==='race'&&S.racers[S.selected]){
     const p=S.racers[S.selected], road=racerPoint(p);
     const intro=THREE.MathUtils.smoothstep(S.countdown,.9,2.7);
     const back=S.lookBack ? -1 : 1;
@@ -1202,7 +1209,7 @@ function updateCamera(dt){
   }
   camera.updateProjectionMatrix();
   if(S.view==='race'){
-    markStartingKart();
+    if(S.countdown<=3)markStartingKart();
     for(const r of S.racers){
       details[r.index](r.finished?null:r,camera,S.economy);
       const data=r.group.userData;
