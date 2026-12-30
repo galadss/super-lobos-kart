@@ -86,8 +86,9 @@ export function shapeCircuit(track){
       }
       const ahead=d<l.start,gap=ahead?l.start-d:d-l.end;
       const reach=ahead?65:88,a=Math.max(0,Math.min(1,(125-gap)/reach));
-      const p=raw((d-removed-(ahead?0:l.span))*TAU/base,lane+(ahead?-12:12)*smooth(a));
+      const p=raw((d-removed-(ahead?0:l.span))*TAU/base,(ahead?-12:12)*smooth(a));
       p.yaw-=Math.atan(72*a*(1-a)/reach);
+      p.x+=lane*Math.cos(p.yaw);p.z-=lane*Math.sin(p.yaw);p.y+=lane*p.bank;
       return p;
     }
     return raw((d-removed)*TAU/base,lane);

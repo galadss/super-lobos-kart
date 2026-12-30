@@ -184,6 +184,11 @@ body:has(.pause-overlay) .fullscreen-toggle{display:none}
   .touch-drive [data-touch=KeyS]{bottom:0;right:calc(var(--key)*3.01)}
   .touch-drive [data-touch=KeyF]{bottom:0;right:calc(var(--key)*1.8)}
   .touch-drive [data-touch=Space]{right:calc(var(--key)*2.85);bottom:calc(var(--key)*1.26)}
+  .touch-drive [data-touch=Space] .hud-glyph + .hud-glyph,
+  .touch-drive [data-action-label=Voo] .hud-rim + .hud-glyph{display:none}
+  .touch-drive [data-action-label=Voo] .hud-glyph + .hud-glyph{display:block;filter:drop-shadow(0 0 4px #26dfff)}
+  .touch-drive [data-action-label=Pousar] .hud-glyph{transform:rotate(180deg)}
+  .touch-drive [data-touch=Space].unavailable{opacity:.56}
   .touch-drive [data-touch=KeyX]{right:calc(var(--key)*1.63);bottom:calc(var(--key)*1.26)}
   .touch-drive [data-touch=ShiftLeft]{right:calc(var(--key)*.18);bottom:calc(var(--key)*1.83)}
   .touch-drive button[data-touch=KeyW]{

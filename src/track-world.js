@@ -1,3 +1,5 @@
+import {solids,roadIndex} from './world-contact.js';
+import {makeGates} from './checkpoints.js';
 import {asphalt,roadside} from './lighting.js';
 import {inTunnel} from './environment.js';
 import {tileSurface,viewDistance} from './visibility.js';
@@ -92,9 +94,10 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
   }
 }
 
-function instanceBoxes(parent,items,mat) {
+function instanceBoxes(parent,items,mat,solid) {
   if(!items.length)return;
   const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,items.length);
+  mesh.userData.solid=solid;
   const dummy=new THREE.Object3D();
   items.forEach(({p,size},i)=>{
     dummy.position.set(p.x,p.y,p.z);
@@ -153,7 +156,8 @@ function markings(parent,track,shortcut,{light,dark,edge}){
     if((col+row)%2)add(white,track.sample(0,(col-20.5)*.4),8.25+(row-.5)*.4,[.4,.4,1.04]);
   }
   instanceBoxes(parent,white,light);
-  instanceBoxes(parent,black,dark);
+  instanceBoxes(parent,black.filter(o=>o.size[1]<1),dark);
+  instanceBoxes(parent,black.filter(o=>o.size[1]>=1),dark,'arch');
   instanceBoxes(parent,accent,edge);
 }
 
@@ -193,7 +197,7 @@ function terrain(parent,track,shortcut,theme) {
     const y=track.theme==='sky'?-72+hills*.45:surface
       ?Math.min(floor[i],pos.getY(i)-1.2+.5*Math.sin(x*.35+z*.15))
       :Math.min(floor[i],THREE.MathUtils.lerp(pos.getY(i),hills*(track.theme==='mountain'?2.3:1),blend));
-    const recess=track.drop&&track.theme!=='sky'?14*(1-blend):0;
+    const recess=track.theme==='sky'?0:(track.drop?16:5)*(1-blend);
     pos.setY(i,track.biome==='deep'?Math.min(-9,y-10):y-recess);
     const ripple=Math.sin(x*.18+z*.67+Math.sin(z*.13));
     if(track.theme==='lava')color.set(ripple>.55?'#ffbb24':'#f02a04');
@@ -202,13 +206,23 @@ function terrain(parent,track,shortcut,theme) {
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,emissive:track.theme==='lava'?0xc42002:0}));
   mesh.material.userData.transient=true;
-  if(track.biome!=='space')tileSurface(parent,geo,mesh.material);
+  if(track.biome==='space'){
+    mesh.material.color.set('#241554');mesh.material.emissive.set('#160b38');
+  }
+  tileSurface(parent,geo,mesh.material);
+  // A long flight can go beyond the detail tiles. Extend the visible valley
+  // floor beyond maximum flight range, without enclosing the play area.
+  const basinY=-125;
+  const basin=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),
+    material(track.biome==='space'?'#321655':theme.ground));
+  basin.rotation.x=-Math.PI/2;basin.position.y=basinY;parent.add(basin);
 
   // Use the actual terrain triangles to ground scenery, and reserve room
   // on both routes for the largest model footprint at this scale.
   function height(x,z){
-    if(track.theme==='sky')return 5+12*Math.sin(x*.3+z*.1);
+
     const u=(x-minX)/dx,v=(z-minZ)/dz,ix=Math.floor(u),iz=Math.floor(v),i=iz*stride+ix;
+    if(ix<0||iz<0||ix>=n||iz>=n)return basinY;
     const fx=u-ix,fz=v-iz;
     return fx+fz<=1
       ?pos.getY(i)*(1-fx-fz)+pos.getY(i+1)*fx+pos.getY(i+stride)*fz
@@ -262,7 +276,7 @@ function decorate(parent,track,{height,clear},random) {
     const model=getTrackModel('decor',id);
     for(const part of model.children){
       const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
-      mesh.userData.sharedTrackGeometry=true;
+      mesh.userData.solid='land';mesh.userData.sharedTrackGeometry=true;
       matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.receiveShadow=true;parent.add(mesh);
     }
   }
@@ -295,6 +309,7 @@ function mountainRanges(parent,track,{height,clear},random) {
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));geometry.computeVertexNormals();
     const instances=placements.filter((_,i)=>i%3===variant),mesh=new THREE.InstancedMesh(geometry,mountainMat,instances.length),obj=new THREE.Object3D();
+    mesh.userData.solid='land';
     instances.forEach((p,i)=>{
       obj.position.set(p.x,p.y,p.z);obj.rotation.y=p.angle;obj.scale.set(p.r,p.h,p.r);
       obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);
@@ -383,13 +398,40 @@ export function buildCircuitWorld(track,scene) {
     if(track.theme!=='sky')mountainRanges(root,track,landscape,random);
   }
   const update=buildEffects(root,track,landscape,random);
-  return {root,ramps,obstacles,crates,shortcut,update,view:viewDistance(root)};
+  const gates=makeGates(track);
+  const beams=[],lines=[];
+  for(const g of gates.slice(0,-1)){
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=128;
+    const ctx=tile.getContext('2d');
+    ctx.fillStyle='#081d39';ctx.fillRect(0,0,128,128);
+    ctx.lineWidth=9;ctx.strokeStyle='#53faff';ctx.strokeRect(5,5,118,118);
+    ctx.font='italic 900 86px Arial';ctx.textAlign='center';ctx.fillStyle='#edffff';
+    ctx.fillText('0'+(g.index+1),62,94);
+    const map=new THREE.CanvasTexture(tile);map.colorSpace=THREE.SRGBColorSpace;
+    const label=new THREE.Sprite(new THREE.SpriteMaterial({map,toneMapped:false}));
+    label.position.set(g.x,g.y+5.8,g.z);label.scale.setScalar(2.6);
+    label.userData.gate=true;root.add(label);
+    for(const sign of [-1,1]){
+      const p=track.sample(g.phase,sign*8.15);
+      beams.push({p:{...p,y:p.y+3.5},size:[.16,7,.18]});
+    }
+    for(let j=-8;j<=8;j++){
+      const p=track.sample(g.phase,j);
+      lines.push({p:{...p,y:p.y+.09},size:[.83,.025,.55]});
+    }
+  }
+  instanceBoxes(root,beams,material('#16efff',2));
+  instanceBoxes(root,lines,material('#60fcff',1.5));
+  return {root,ramps,obstacles,crates,shortcut,update,gates,ground:landscape.height,
+    collision:solids(root),surface:roadIndex(track,shortcut),view:viewDistance(root)};
 }
 export function disposeCircuitWorld(root,scene) {
   if(!root)return;
   scene.remove(root);
   // Shared model buffers and materials remain cached for subsequent races.
   root.traverse(o=>{
+    if(o.userData.gate){o.material.map.dispose();o.material.dispose()}
     if(o.isInstancedMesh)o.dispose();
     if((o.isMesh||o.isPoints)&&!o.userData.sharedTrackGeometry){
       o.geometry.dispose();

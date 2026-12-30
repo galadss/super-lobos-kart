@@ -3,10 +3,11 @@ import {racingDetail} from './race-lod.js';
 import {riderPlane,dress,faceCamera} from './rider.js';
 import {special,editions,riderId} from './editions.js';
 import {atmosphere} from './lighting.js';
-import {edgeAt,inTunnel} from './environment.js';
+import {checkPass,scoredDistance,gateCue} from './checkpoints.js';
+import {inTunnel} from './environment.js';
 import * as THREE from 'three';
 import {TAU, createCircuit, METERS_PER_UNIT} from './circuits.js';
-import {KART_WIDTH, KART_LENGTH, LANE_CENTERS, gridSlot, drawGrid, clampLane} from './road.js';
+import {KART_WIDTH, KART_LENGTH, LANE_CENTERS, gridSlot, drawGrid} from './road.js';
 import {forkProgress, roadOffset} from './shortcut.js';
 import {resolveKartContacts} from './kart-contacts.js';
 import {pickRacingLine} from './racing-line.js';
@@ -139,9 +140,10 @@ const speedScale = 20 / 3.6 / METERS_PER_UNIT * 5.25;
 function raceOrder(){
   return [...S.racers].sort((a,b)=>a.finished && b.finished
     ? a.finishTime-b.finishTime
-    : a.finished ? -1 : b.finished ? 1 : b.distance-a.distance || a.slot-b.slot);
+    : a.finished ? -1 : b.finished ? 1 : scoredDistance(b,trackWorld.gates)-scoredDistance(a,trackWorld.gates) || a.slot-b.slot);
 }
 function racerPoint(r){
+  if(r.free)return {...r.free,y:r.free.y-r.jumpY,yaw:r.travel,grade:0,bank:0};
   if (r.shortcut) {
     const t = forkProgress(r.distance, S.secret);
     if (t >= 0 && t <= 1) return S.secret.sample(t, r.lane);
@@ -206,7 +208,7 @@ function createRacer(i,ai){
   const slot=S.grid[i];
   const {lane,offset} = gridSlot(slot);
   return {
-    ...d, index:i, ai, slot, group:kartGroups[i], distance:phaseUnits(offset),
+    ...d, index:i, ai, slot,laps:0,nextGate:0,missed:false,free:null, group:kartGroups[i], distance:phaseUnits(offset),
     speed:0, lane, targetLane:lane, steerSpeed:0, pushSpeed:0, nextDecision:.85+slot*.03,
     jumpY:0, verticalVelocity:0, grounded:true, jumpCharge:0, airTime:0,
     jumpHeldLast:false, trickHeldLast:false, trickTimer:0, drifting:false, driftTime:0,
@@ -242,15 +244,14 @@ function placeRacer(r){
   const yaw=p.yaw+r.heading+r.slideYaw+r.spin;
   r.group.rotation.set(-pitch,p.yaw,Math.atan(p.bank||0),'YXZ');
   r.group.rotateY(yaw-p.yaw);
+  if(r.free){r.group.rotateX(-Math.atan2(r.verticalVelocity,54));r.group.rotateZ(r.wheelInput*.22)}
   if(r.trickTimer>0)r.group.rotateX(r.trickTimer/.56*TAU);
   r.group.userData.driver.visible=true;r.group.userData.ejectedSprite.visible=false;
   r.group.userData.body.material.emissive.set(r.shield>0?'#2fe8ff':'#000000');r.group.userData.body.material.emissiveIntensity=r.shield>0?.75:0;
 }
 function ejectRacer(r,side=1){
-  if(r.ejected || r.finished || r.shield>0 || r.recovery>0)return false;
-  const edge=edgeAt(currentTrack,r.distance,side);
-  if(edge>0)return false;
-  r.falling=edge<0;
+  if(r.ejected || r.finished || !r.free)return false;
+  r.falling=true;
   const p=racerPoint(r),out=new THREE.Vector3(Math.cos(p.yaw)*side,0,-Math.sin(p.yaw)*side),forward=new THREE.Vector3(Math.sin(p.yaw),0,Math.cos(p.yaw));
   r.travel=r.bearing=null;r.heading=0;r.slip=r.driftSide=0;
   r.ejected=true;r.flying=false;r.ejectionTimer=1.18;r.ejectionSide=side;r.ejectionSpin=0;r.ejectionGround=p.y;
@@ -258,25 +259,40 @@ function ejectRacer(r,side=1){
   r.turnRate=0; r.heading=0; r.slideYaw=0; r.boostTime=0; r.nitroActive=false;
   const launch=r.falling?Math.max(8,(11-side*r.lane)*2):(9.6-side*r.lane)*1.45;
   const forwardSpeed=r.falling?Math.min(16,r.speed*2):r.ai ? Math.min(94,r.speed*speedScale*.84) : 5;
-  r.ejectionKartPosition.set(p.x,p.y+.08+r.jumpY,p.z);
+  r.ejectionKartPosition.set(r.free.x,r.free.y+.08,r.free.z);
   r.ejectionKartVelocity.copy(out).multiplyScalar(launch).addScaledVector(forward,forwardSpeed);
   r.ejectionKartVelocity.y=r.falling?1:5.8;
   r.ejectionDriverPosition.copy(r.ejectionKartPosition).add(new THREE.Vector3(0,1.25,0));
   r.ejectionDriverVelocity.copy(out).multiplyScalar(launch+2).addScaledVector(forward,forwardSpeed+1);
   r.ejectionDriverVelocity.y=9.1;
+  r.free=null;r.surfaceV=null;
   r.speed=0; r.pushSpeed=0; r.steerSpeed=0; r.drifting=false; r.driftTime=0; r.trickTimer=0;
   r.grounded=false;r.group.userData.driver.visible=r.falling;r.group.userData.ejectedSprite.visible=true;
-  if(!r.ai){tell(r,r.falling?'FORA DA PISTA!':'PILOTO ARREMESSADO!',1.45);}return true;
+  if(!r.ai)tell(r,'FORA DA PISTA!',1.45);
+  return true;
 }
 function updateEjection(r,dt){
   r.ejectionTimer-=dt;r.ejectionSpin+=dt*10;r.ejectionKartVelocity.y-=18*dt;r.ejectionDriverVelocity.y-=19*dt;
   for(const v of [r.ejectionKartVelocity,r.ejectionDriverVelocity]){v.x*=Math.pow(.985,dt*60);v.z*=Math.pow(.985,dt*60)}
   r.ejectionKartPosition.addScaledVector(r.ejectionKartVelocity,dt);r.ejectionDriverPosition.addScaledVector(r.ejectionDriverVelocity,dt);
-  if(!r.falling&&r.ejectionKartPosition.y<r.ejectionGround+.08){r.ejectionKartPosition.y=r.ejectionGround+.08;r.ejectionKartVelocity.y=0}
+  const impactY=trackWorld.ground(r.ejectionKartPosition.x,r.ejectionKartPosition.z)+.08;
+  if(r.ejectionKartPosition.y<impactY){
+    r.ejectionKartPosition.y=impactY;
+    r.ejectionKartVelocity.multiplyScalar(.54);
+    r.ejectionKartVelocity.y=Math.abs(r.ejectionKartVelocity.y)*.45;
+  }
   r.ejectionDriverPosition.y=Math.max(r.ejectionGround+.25,r.ejectionDriverPosition.y);
   if (r.ejectionTimer <= 0) {
+    if(r.missed){
+      r.distance=r.laps*TAU+(r.nextGate?trackWorld.gates[r.nextGate-1].phase:0)+phaseUnits(10);
+      r.missed=false;r.shortcut=false;
+    }
     const floor = r.distance < 0 ? r.distance : Math.floor(r.distance/TAU)*TAU;
     r.distance = Math.max(floor, r.distance-phaseUnits(8));
+    const recover=trackWorld.gates[r.nextGate];
+    if(r.nextGate<6&&r.distance%TAU>recover.phase&&r.distance%TAU<5.99){
+      r.distance=r.laps*TAU+recover.phase-phaseUnits(20);
+    }
     if (r.shortcut && forkProgress(r.distance,S.secret)<0) r.shortcut=false;
     // Prefer a clear lane near the collision rather than landing in traffic.
     const offset = roadOffset(r,S.secret);
@@ -294,7 +310,7 @@ function updateEjection(r,dt){
     r.previousDistance=r.distance;
     r.bearing=r.travel=racerPoint(r).yaw;
     r.falling=r.ejected=false; r.speed=r.max*.43; r.hitTimer=.18; r.recovery=1.4; r.trackHitCooldown=.85;
-    r.grounded=true; r.jumpY=0; r.verticalVelocity=0;
+    r.grounded=true;r.flightSpent=false; r.jumpY=0; r.verticalVelocity=0;
     r.group.userData.ejectedSprite.visible=false;
     if(!r.ai){tell(r,'DE VOLTA À PISTA',1);}
   }
@@ -396,7 +412,7 @@ function controlRows(){
   ['FREAR',f?.lt||(mobile?'Freio':'S / ↓')],
   ['TURBO NITRO',f?.rb||(mobile?'Nitro':'Shift')],
   ['OLHAR PARA TRÁS',f?.north||(mobile?'Olhar':'C')],
-  ['PULO / VOO',jump+' / toque duplo'],
+  ['PULO / VOO',jump+' · '+(f?'Analógico ↕':mobile?'Direção ↕':'I / K ↕')],
   ['MANOBRA NO AR',f?.west||(mobile?'Manobra':'F')],
   ['DRIFT','Segure '+(f?.lb||(mobile?'Drift':'X'))],
   ['ITENS',f?f.l3+' / '+f.r3:mobile?'Toque no poder':'Q / E']
@@ -414,7 +430,7 @@ function refreshController(){
  if(S.view==='home'){
   const footer=document.querySelector('.footer-controls');
   if(footer){
-   const items=f?[[f.rt,'ACELERAR'],[f.lt,'FREAR'],[f.rb,'NITRO'],[f.north,'OLHAR'],[f.south,'PULO']]:[['W','ACELERAR'],['S','FREAR'],['SHIFT','NITRO'],['C','OLHAR'],['ESPAÇO','PULO']];
+   const items=f?[[f.rt,'ACELERAR'],[f.lt,'FREAR'],[f.rb,'NITRO'],[f.north,'OLHAR'],[f.south,'PULO / VOO'],[f.lb,'DRIFT']]:[['W','ACELERAR'],['S','FREAR'],['SHIFT','NITRO'],['C','OLHAR'],['ESPAÇO','PULO / VOO'],['X','DRIFT']];
    footer.innerHTML=items.map(([key,label])=>'<span><b>'+key+'</b> '+label+'</span>').join('');
   }
  }
@@ -507,7 +523,7 @@ function renderHome(){
    </main>
    <footer class="home-footer">
      <button class="quick-launch" data-action="quick"><span class="play-triangle">▶</span><span><b>TESTE RÁPIDO</b><small>Entre no jogo agora!</small></span></button>
-     <div class="footer-controls"><span><b>W</b> ACELERAR</span><span><b>S</b> FREAR</span><span><b>SHIFT</b> NITRO</span><span><b>C</b> OLHAR</span><span><b>ESPAÇO</b> PULO</span></div>
+     <div class="footer-controls"><span><b>W</b> ACELERAR</span><span><b>S</b> FREAR</span><span><b>SHIFT</b> NITRO</span><span><b>C</b> OLHAR</span><span><b>ESPAÇO</b> PULO / VOO</span><span><b>X</b> DRIFT</span></div>
      <div class="browser-ready"><i>╱╱</i> FEITO PARA JOGAR DIRETO NO NAVEGADOR <i>╱</i></div>
      <div class="controller-status">⌨ TECLADO</div>
    </footer>
@@ -552,7 +568,7 @@ function renderResults(){
   if(S.championship)results.forEach((r,i)=>S.cupScores[r.index]+=points[i]);
   const finalCup=S.championship&&S.round===3;
   const order=finalCup?[...results].sort((a,b)=>S.cupScores[b.index]-S.cupScores[a.index]||results.indexOf(a)-results.indexOf(b)):results;
-  const top=order.slice(0,3),step=(r,n)=>'<div class="podium-step step-'+n+'"><img class="winning-kart" src="/riders/'+r.rider+'-card.webp" alt=""><span class="medal">'+['','🥇','🥈','🥉'][n]+'</span><b>'+r.name+'</b><small>'+(finalCup?S.cupScores[r.index]+' PONTOS':r.finished?formatTime(r.finishTime):'VOLTA '+clamp(Math.floor(r.distance/TAU)+1,1,3))+'</small><strong>'+n+'</strong></div>';
+  const top=order.slice(0,3),step=(r,n)=>'<div class="podium-step step-'+n+'"><img class="winning-kart" src="/riders/'+r.rider+'-card.webp" alt=""><span class="medal">'+['','🥇','🥈','🥉'][n]+'</span><b>'+r.name+'</b><small>'+(finalCup?S.cupScores[r.index]+' PONTOS':r.finished?formatTime(r.finishTime):'VOLTA '+clamp(r.laps+1,1,3))+'</small><strong>'+n+'</strong></div>';
   const earned=spectator?[]:progress.finish(S.racers[S.selected],S.circuitIndex,S.online,
     results[0].index===S.selected,finalCup&&order[0].index===S.selected);
   const next=S.championship&&!finalCup;
@@ -648,6 +664,7 @@ function useItem(slot,p=S.racers[S.selected]){
       duration:clamp(.32+(target.distance-p.distance)/phaseUnits(185),.36,1.05)});
     tell(p,'MÍSSIL   ›   '+target.name.toUpperCase(),.65);
   } else if(item==='Banana'){
+    if(p.free){tell(p,'POUSE PARA SOLTAR A BANANA');return}
     const distance=p.distance-phaseUnits(2.25);
     const lane=p.lane+roadOffset({...p,distance},S.secret);
     const position=pointAt(distance,lane);
@@ -680,19 +697,23 @@ function updateMissiles(dt){
       lane:mix(owner.lane,target.lane,t),shortcut:target.shortcut});
     const lift=mix(1.75+owner.jumpY,.78+target.jumpY,t)+Math.sin(t*Math.PI)*1.65;
     const pitch=at.pitch??Math.atan(at.grade),along=-Math.sin(pitch)*lift;
-    const x=at.x+along*Math.sin(at.yaw),y=at.y+Math.cos(pitch)*lift,z=at.z+along*Math.cos(at.yaw);
+    let x=at.x+along*Math.sin(at.yaw),y=at.y+Math.cos(pitch)*lift,z=at.z+along*Math.cos(at.yaw);
+    if(target.free||owner.free){
+      const a=racerPoint(owner),b=racerPoint(target);
+      x=mix(a.x,b.x,t);z=mix(a.z,b.z,t);y=mix(a.y,b.y,t)+lift;
+    }
     m.direction.set(x-m.position.x,y-m.position.y,z-m.position.z).normalize();
     m.position.set(x,y,z);
     if(t<1)return true;
     const blocked=target.shield>0;
     powerFX.burst(m.position,blocked?'shield':'missile',target);
     if(blocked)tell(owner,'ESCUDO ABSORVEU O MÍSSIL');
-    else if(ejectRacer(target,target.lane>=0?1:-1)){
-      owner.score+=150;
-      tell(owner,'MÍSSIL!   '+target.name.toUpperCase()+' FORA   +150');
-    }else if(target.recovery<=0){
+    else if(target.recovery<=0){
+      target.knockSource=owner;
+      target.pushSpeed=(target.lane>=0?1:-1)*10;
+      target.knockTime=.45;
       target.spinTime=.68;target.speed*=.54;target.drifting=false;target.driftTime=0;
-      tell(target,'MÍSSIL!   A BARREIRA SEGUROU O KART');
+      tell(target,'MÍSSIL!   RECUPERE A DIREÇÃO');
       tell(owner,'MÍSSIL   •   '+target.name.toUpperCase()+' GIROU!');
     }else tell(owner,'PILOTO EM RECUPERAÇÃO');
     return false;
@@ -743,12 +764,14 @@ function updateTrackInteractions(p,dt){
   p.rampCooldown=Math.max(0,p.rampCooldown-dt);
   p.trackHitCooldown=Math.max(0,p.trackHitCooldown-dt);
   const crossed=phase=>crossedPhase(p.previousDistance,p.distance,phase);
-  if(p.shortcut && crossed(S.secret.exit)) p.shortcut=false;
-  else if(!p.shortcut && crossed(S.secret.entry) && p.lane<0){
-    p.shortcut=true;p.feats|=feat.fork;
+  if(p.free)return;
+  if(p.ai&&p.shortcut && crossed(S.secret.exit)) p.shortcut=false;
+  else if((p.ai&&!p.shortcut&&crossed(S.secret.entry)&&p.lane<0)||(!p.ai&&p.shortcut&&!p.wasFork&&roadOffset(p,S.secret)<-10)){
+    p.shortcut=true;p.wasFork=true;p.feats|=feat.fork;
     p.boostTime=Math.max(p.boostTime,.8);
     if(!p.ai){p.nitro=clamp(p.nitro+16,0,100);tell(p,'ATALHO SECRETO! +NITRO',1.5);}
   }
+  if(!p.shortcut&&forkProgress(p.distance,S.secret)>1)p.wasFork=false;
   if(p.shortcut)return;
   for(const pad of currentTrack.pads){
     if(!crossed(pad)||p.jumpY>1.15)continue;
@@ -788,7 +811,7 @@ function updateTrackInteractions(p,dt){
     if(!crossed(o.phase) || Math.abs(p.lane-o.lane)>=o.width+KART_WIDTH/2 || p.jumpY>=o.height*.8) continue;
     const side=p.lane<=o.lane?-1:1;
     p.trackHitCooldown=.82;
-    if(o.effect==='hit' && p.speed>6.2 && ejectRacer(p,side)) return;
+    if(o.effect==='hit' && p.speed>6.2)p.knockTime=.36;
     p.speed *= o.effect==='slow' ? .75 : .56;
     p.hitTimer=.72;
     p.pushSpeed=side*3;
@@ -800,9 +823,18 @@ function updateTrackInteractions(p,dt){
 function steer(r,input,dt){
   r.wheelInput=r.spinTime>0?0:input;
   if(!r.ai){manualSteer(r,input,dt,racerPoint(r));return}
+  const prior=r.lane;
   const offRoad=driveAI(r,currentTrack,input,dt);
   if(!r.spinTime)r.wheelInput=clamp(input+r.roadSteer,-1,1);
-  if(offRoad)knockOut(r,r.knockSource,offRoad);
+  if(offRoad){
+    const p=racerPoint(r);
+    if(p.loop||trackWorld.collision({...p,y:p.y+r.jumpY},false)){
+      r.lane=prior;r.pushSpeed*=-.35;
+    }else if(!trackWorld.surface(p.x,p.z,p.y)){
+      r.free={x:p.x,y:p.y+r.jumpY,z:p.z};r.grounded=false;
+      r.travel=r.bearing=p.yaw;r.verticalVelocity=0;
+    }
+  }
 }
 function updateJump(r,dt,held){
   if(r.grounded)return;
@@ -811,6 +843,7 @@ function updateJump(r,dt,held){
     r.jumpCharge=Math.min(.48,r.jumpCharge+dt);
     r.verticalVelocity+=4.9*dt;
   }
+  if(!r.ai||r.free){r.verticalVelocity-=21*dt;return}
   r.jumpY+=r.verticalVelocity*dt;
   r.verticalVelocity-=16.2*dt;
   if(r.jumpY<=0 && r.verticalVelocity<0){
@@ -818,8 +851,9 @@ function updateJump(r,dt,held){
   }
 }
 function updatePlayer(p,input,dt){
+  p.pitchInput=input.pitch||0;
   const press=input.jump&&!p.jumpHeldLast;
-  const disabled=p.knockTime>0||p.spinTime>0||!!racerPoint(p).loop;
+  const disabled=p.knockTime>0||p.spinTime>0;
   updateFlight(p,dt,press,disabled);
   if(p.flying)p.feats|=feat.flight;
   if(press && !disabled && p.grounded){
@@ -843,6 +877,7 @@ function updatePlayer(p,input,dt){
 }
 
 function updateAI(r,dt){
+  if(r.free){updateJump(r,dt,false);return}
   if(S.time>=r.nextUse&&r.items.some(Boolean)){
     const slot=r.items[1]&&r.items[0]==='Míssil'?1:r.items.findIndex(Boolean);
     useItem(slot,r);
@@ -916,7 +951,7 @@ function kartImpact(rear,front,lateral,closing){
   const side=Math.abs(dx)>.28 ? Math.sign(dx)
     : Math.sign(rear.turnRate) || Math.sign(front.lane) || 1;
   if(playerHit)S.bump=.26;
-  if(force>=5.3 && knockOut(front,rear,side))return;
+
   front.knockTime=Math.min(.86,.35+force*.11);
   front.knockSource=rear;
   front.pushSpeed=side*Math.min(18,3.4+force*3.2)*(front.index===6?.55:1);
@@ -931,7 +966,7 @@ function updateHazards(dt){
   S.hazards=S.hazards.filter(h=>{
     h.life-=dt;
     for(const r of S.racers){
-      if(r.index===h.owner || r.ejected || r.finished || r.jumpY>.45 || r.recovery>0)continue;
+      if(r.free||r.index===h.owner || r.ejected || r.finished || r.jumpY>.45 || r.recovery>0)continue;
       if(!crossedPhase(r.previousDistance,r.distance,h.distance))continue;
       const dx=r.lane+roadOffset(r,S.secret)-h.lane;
       if(Math.abs(dx)>KART_WIDTH/2+.35)continue;
@@ -955,7 +990,9 @@ function stepRace(p,input,dt){
   for(const r of S.racers){
     r.previousDistance=r.distance;
     if(r.finished)continue;
+    r.gateFrom=null;
     if(r.ejected){updateEjection(r,dt);continue}
+    r.gateFrom=r.free||racerPoint(r);
     r.hitTimer=Math.max(0,r.hitTimer-dt);
     r.boostTime=Math.max(0,r.boostTime-dt);
     r.shield=Math.max(0,r.shield-dt);
@@ -978,21 +1015,33 @@ function stepRace(p,input,dt){
   p.trickHeldLast=input.trick;
   for(const r of S.racers){
     if(r.ejected||r.finished)continue;
-    if(r.ai)r.distance+=phaseUnits(r.speed*speedScale*dt);
+    if(r.ai&&!r.free){
+      r.distance+=phaseUnits(r.speed*speedScale*dt);
+      if(!r.knockTime)r.knockSource=null;
+    }
     else{
       r.scrape=Math.max(0,r.scrape-dt);
-      const side=advanceHuman(r,currentTrack,racerPoint,dt,speedScale);
-      if(side)knockOut(r,r.knockTime>0?r.knockSource:null,Math.sign(side));
+      const side=advanceHuman(r,currentTrack,racerPoint,dt,speedScale,trackWorld);
+      if(side)knockOut(r,r.knockSource,Math.sign(side));
+      if(!r.free&&!r.knockTime)r.knockSource=null;
     }
   }
   resolveKartContacts(S.racers,currentTrack,racerPoint,S.time,kartImpact);
   for(const r of S.racers){
     if(r.finished || r.ejected)continue;
     updateTrackInteractions(r,dt);
-    if(r.distance>=TAU*3){
-      const excess=r.distance-TAU*3;
+    if(!r.gateFrom)continue;
+    const lap=checkPass(r,trackWorld.gates,r.gateFrom,r.free||racerPoint(r));
+    if(lap){
+      // Keep the exact crossing point. Snapping back onto the line can
+      // trigger a second crossing on the next physics step.
+      const correction=(r.laps-Math.round(r.distance/TAU))*TAU;
+      r.distance+=correction;
+      r.previousDistance+=correction;
+    }
+    if(r.laps>=3){
       r.finished=true;
-      r.finishTime=S.time-dt*excess/(r.distance-r.previousDistance);
+      r.finishTime=S.time;
       r.distance=TAU*3;
       if(r.ai){r.group.visible=false;r.group.userData.ejectedSprite.visible=false}
     }
@@ -1011,7 +1060,7 @@ function updateReadouts(p){
   if(S.online)setText('.online-info',(spectator?'ASSISTINDO A '+p.name:lobby.host?'ANFITRIÃO':'ONLINE')+
     '　•　'+lobby.players.length+' PILOTOS'+(lobby.ping?'　'+Math.round(lobby.ping)+' ms':''));
   const order=raceOrder();
-  setText('#lap',clamp(Math.floor(p.distance/TAU)+1,1,3)+' / 3');
+  setText('#lap',clamp(p.laps+1,1,3)+' / 3');
   setText('#place',order.indexOf(p)+1+'º');
   setText('#time',formatTime(S.time));
   const speed=Math.round(p.speed*20);
@@ -1020,8 +1069,18 @@ function updateReadouts(p){
   setText('#gear',String(gearFor(p)));
   setText('#nitro',Math.round(p.nitro)+'%');
   ui.querySelector('#nitro-fill').style.width=p.nitro+'%';
+  const jumpButton=ui.querySelector('[data-touch="Space"]');
+  if(jumpButton){
+    const action=p.flying?'Pousar':p.jumpY>0&&!p.ejected?'Voo':'Pulo';
+    if(jumpButton.dataset.actionLabel!==action){
+      jumpButton.dataset.actionLabel=action;
+      jumpButton.querySelector('span').textContent=action;
+      jumpButton.setAttribute('aria-label',action==='Pulo'?'Pular ou voar no ar':action==='Voo'?'Ativar voo':'Pousar');
+    }
+    jumpButton.classList.toggle('unavailable',action==='Voo'&&(p.flightSpent||p.stamina<.55));
+  }
   showEffects(p);
-  minimap.draw(p,S.racers,racerPoint(p));
+  minimap.draw(p,S.racers,racerPoint(p),trackWorld.gates[p.nextGate]);
 }
 function updateRace(dt,pad){
   if(S.paused || dt<=0)return;
@@ -1044,8 +1103,9 @@ function updateRace(dt,pad){
   const b=pad.pad?.buttons||[];
   // The track's positive lateral axis points left when driving forward.
   const input={
-    accelerate:touch.KeyW||keys.KeyW||keys.ArrowUp ? 1 : (b[7]?.value||0),
-    brake:touch.KeyS||keys.KeyS||keys.ArrowDown ? 1 : (b[6]?.value||0),
+    pitch:clamp((touch.pitch||0)+(Math.abs(pad.pad?.axes?.[1]||0)>.15?-pad.pad.axes[1]:0)+Number(!!(keys.KeyI||keys.ArrowUp))-Number(!!(keys.KeyK||keys.ArrowDown)),-1,1),
+    accelerate:touch.KeyW||keys.KeyW||(!p.flying&&keys.ArrowUp) ? 1 : (b[7]?.value||0),
+    brake:touch.KeyS||keys.KeyS||(!p.flying&&keys.ArrowDown) ? 1 : (b[6]?.value||0),
     turbo:!!touch.ShiftLeft||!!keys.ShiftLeft||!!keys.ShiftRight||!!b[5]?.pressed,
     look:!!touch.KeyC||!!keys.KeyC||!!b[3]?.pressed,
     drift:!!touch.KeyX||!!keys.KeyX||!!b[4]?.pressed,
@@ -1087,9 +1147,11 @@ function updateRace(dt,pad){
       toast(reward?'PILOTO LIBERADO   •   '+reward.name.toUpperCase():'CONQUISTA   •   '+newAwards[0].toUpperCase());
     }
   }
-  drawTurnGuide(ui,p,currentTrack,S.lookBack);
+  const gate=trackWorld.gates[p.nextGate];
+  const cue=gateCue(p,gate,racerPoint(p));
+  drawTurnGuide(ui,p,currentTrack,S.lookBack,p.missed?'FALTOU · '+cue:p.free||Math.hypot(gate.x-p.group.position.x,gate.z-p.group.position.z)<110?cue:'');
   if(p.scrape>0&&S.messageTime<=0)raceMessage('BORDA   •   VIRE PARA A PISTA',.34);
-  if(Math.cos(p.heading)<-.35 && S.messageTime<=0)raceMessage('SENTIDO CONTRÁRIO',.35);
+  if(!p.free&&!p.missed&&Math.cos(p.heading)<-.35 && S.messageTime<=0)raceMessage('SENTIDO CONTRÁRIO',.35);
   const t=document.querySelector('#toast');
   if(S.messageTime>0){
     setText('#toast',S.message);t?.classList.add('visible');S.messageTime-=dt;
@@ -1110,21 +1172,19 @@ function updateCamera(dt){
     dir.applyAxisAngle(camera.up,p.ejected?0:p.heading-.89*p.slip);
     const side=new THREE.Vector3().crossVectors(camera.up,dir);
     const origin=new THREE.Vector3(road.x,road.y,road.z);
+    if(p.free){origin.y=p.free.y;dir.y=clamp(p.verticalVelocity/100,-.28,.16);dir.normalize()}
     const widthFit=clamp(.95/camera.aspect,1,1.35);
     const distance=mix(S.lookBack ? 6.9 : 7.1,12.8,intro)*widthFit;
     camera.position.copy(origin).addScaledVector(dir,-back*distance)
       .addScaledVector(side,-p.lane*mix(.065,.9,intro));
     const lift=p.ejected ? 0 : p.jumpY;
-    camera.position.addScaledVector(camera.up,mix(3.95,6.9,intro)*widthFit+lift*.65);
+    camera.position.addScaledVector(camera.up,mix(3.95,6.9,intro)*widthFit+(p.free ? .5 : lift*.65));
     const target=origin.clone().addScaledVector(dir,back*mix(4.6,-.5,intro)).addScaledVector(side,-p.lane*intro);
-    target.addScaledVector(camera.up,.86+lift*.5);
+    target.addScaledVector(camera.up,.86+(p.free?0:lift*.5));
     if(p.ejected){
       const chase=p.ejectionKartPosition.clone().sub(origin);
-      if(p.falling){
-        camera.position.addScaledVector(chase,.48);
-        camera.position.y=Math.max(camera.position.y,road.y+3);
-      }else camera.position.addScaledVector(chase,.60);
-      target.addScaledVector(chase,.86);
+      camera.position.add(chase);
+      target.add(chase);
     }
     if(S.settings.shake&&!S.paused){
       const amount=p.speed/10*.025+Math.abs(p.slip)*.05+S.bump*.52;
@@ -1281,7 +1341,7 @@ if(import.meta.env.DEV){
     return JSON.stringify({mode:S.view,paused:S.paused,track:currentTrack.name,
       ...(S.view==='race'&&p?{
         time:S.time,countdown:S.countdown,lap:ui.querySelector('#lap').textContent,
-        position:raceOrder().indexOf(p)+1,player:{index:p.index,rider:p.rider,frame:p.group.userData.driver.userData.direction,speed:Math.round(p.speed*20),
+        position:raceOrder().indexOf(p)+1,player:{index:p.index,rider:p.rider,free:!!p.free,y:p.group.position.y,ejected:p.ejected,gate:p.nextGate,missed:p.missed,frame:p.group.userData.driver.userData.direction,speed:Math.round(p.speed*20),
           x:p.group.position.x,z:p.group.position.z,heading:p.heading,lane:p.lane,phase:p.distance,
           drifting:p.drifting,driftSide:p.driftSide,slip:p.slip,turnRate:p.turnRate,wheelAngle:p.group.userData.controls.angle,
           boostTime:p.boostTime,nitroActive:p.nitroActive,maxSpeed:Math.round(p.max*20),flight:p.flying,stamina:p.stamina,jump:p.jumpY,score:p.score,

@@ -80,7 +80,7 @@ export function createMinimap(canvas,track,fork){
     ctx.fillStyle=color;ctx.fill();
   };
   let markers=[];
-  function draw(player,racers,road){
+  function draw(player,racers,road,gate){
     const v=mapView(track,road,player);
     ctx.setTransform(density,0,0,density,canvas.width/2,canvas.height/2);
     ctx.clearRect(-radius,-radius,radius*2,radius*2);
@@ -109,8 +109,8 @@ export function createMinimap(canvas,track,fork){
         ctx.scale(-1/v.scale,-1/v.scale);stroke(tip,'#ffefb2',2.8);ctx.restore();
       }
     }
-    stroke(guidance,'#ffcd5940',6/v.scale);
-    stroke(guidance,'#ffdc82',1.9/v.scale);
+    if(!player.free)stroke(guidance,'#ffcd5940',6/v.scale);
+    if(!player.free)stroke(guidance,'#ffdc82',1.9/v.scale);
     const f=route.finish;
     if(v.project(f).visible){
       ctx.translate(f.x,f.z);ctx.rotate(-f.yaw);
@@ -120,6 +120,20 @@ export function createMinimap(canvas,track,fork){
       }
     }
     ctx.restore();
+    if(gate){
+      const q=v.project(gate),d=Math.hypot(q.x,q.y),k=Math.min(1,84/(d||1));
+      ctx.save();ctx.translate(q.x*k,q.y*k);
+      const color=player.missed?'#ff7348':'#49eeff';
+      if(k<1){
+        ctx.rotate(Math.atan2(q.x,-q.y));
+        ctx.fillStyle=color;stroke(arrow,'#071426',4);ctx.fill(arrow);
+      }else{
+        dot(0,0,10,'#041533');dot(0,0,8,color);
+        ctx.fillStyle='#071426';ctx.textAlign='center';ctx.font='bold 13px sans-serif';
+        ctx.fillText(gate.phase===TAU?'F':String(gate.index+1),0,4);
+      }
+      ctx.restore();
+    }
     markers=nearbyRacers(v,player,racers);
     for(const m of markers){
       dot(m.x,m.y,5.9,'#051120');

@@ -14,14 +14,14 @@ Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e 
 | Acelerar e frear | W, S ou setas | Gatilhos direito e esquerdo |
 | Drift | Segurar X | Segurar LB (Xbox), L1 (DualSense) ou L (Pro Controller) |
 | Pulo | Espaço | Botão inferior |
-| Voo | Espaço duas vezes | Botão inferior duas vezes |
+| Voo | Espaço no ar | Botão inferior no ar |
 | Manobra no ar | F | Botão esquerdo |
 | Nitro | Shift | Botão de ombro direito |
 | Olhar para trás | C | Botão superior |
 | Poderes | Q, E | Pressionar os analógicos |
 | Pausa ou menu online | Esc | Start |
 
-No celular, arraste o analógico à esquerda. Quanto mais longe do centro, mais o kart vira. É possível acelerar, virar e usar o pulo ou um poder ao mesmo tempo. Toque duas vezes em **Pulo** para voar. O botão de som silencia a partida e mantém os volumes escolhidos em Opções.
+No celular, arraste o analógico à esquerda. Quanto mais longe do centro, mais o kart vira. É possível acelerar, virar e usar o pulo ou um poder ao mesmo tempo. Toque em **Pulo** no chão. No ar, inclusive após uma rampa, o mesmo botão muda para **Voo**. Segure **Drift** separadamente para derrapar. O botão de som silencia a partida e mantém os volumes escolhidos em Opções.
 
 O minimapa acompanha seu kart em tempo real. A seta vermelha indica sua direção. A linha dourada mostra o caminho à frente e o tracejado azul marca o atalho. Os pontos têm a cor dos adversários e aparecem apenas enquanto eles estiverem dentro da região visível. O campo de visão aumenta com a velocidade.
 
@@ -45,7 +45,11 @@ Os 16 pilotos usam sprites de oito ângulos. Para reimportar os vídeos originai
 
 Escolha rodas, carroceria, motor e turbina com asas. Há dez peças por categoria. Arraste a prévia para girar o kart. As setas horizontais mudam de categoria e as verticais trocam a peça. Confirme para salvar o conjunto deste piloto no aparelho. **Teste rápido** usa o último conjunto salvo.
 
-Para voar, pule de novo antes de aterrissar. Um terceiro toque fecha as asas. Com as peças iniciais o voo dura 3,2 segundos. A recarga começa depois de um segundo no chão e leva 11 segundos para encher a barra. Voando alto, você passa por cima de caixas e obstáculos. Ao entrar no loop as asas se recolhem.
+Para voar, pule de novo antes de aterrissar. Um terceiro toque fecha as asas. Com as peças iniciais o voo dura 3,2 segundos. A recarga começa depois de um segundo no chão e leva 11 segundos para encher a barra. Voando alto, você passa por cima de caixas e obstáculos. Use W e S para acelerar e frear durante o voo. Vire com A e D e controle a altitude com I e K ou ↑ e ↓. No controle e no celular, use os dois eixos do analógico esquerdo. Sem comando vertical, o kart estabiliza a altitude no mundo. A saída de uma borda aberta também permite acionar o voo antes de atingir o terreno.
+
+### Checkpoints e atalhos
+
+Cada volta exige seis checkpoints em ordem e uma passagem pela chegada no sentido da corrida. É possível atravessar os checkpoints pelo ar. O minimapa indica o próximo ponto em azul e usa laranja se você passar sem validá-lo. Volte e atravesse o ponto na direção da corrida. Pousar mais adiante não concede os checkpoints saltados. As barreiras têm a altura da geometria visível e podem ser sobrevoadas.
 
 Experimente **Além do Céu → Voo da Matilha** para três loops. Use as faixas amarelas e turquesa e segure o acelerador para subir. Para explorar o fundo do mar e o túnel sob o lago, procure **Mar de Safira**. Em **Picos do Trovão → Alto da Tempestade** há uma sequência de descidas íngremes.
 

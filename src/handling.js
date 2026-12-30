@@ -1,5 +1,4 @@
-import {edgeAt} from './environment.js';
-import {clampLane,LANE_LIMIT} from './road.js';
+import {LANE_LIMIT} from './road.js';
 
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const approach=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
@@ -47,16 +46,16 @@ export function driveAI(r,track,input,dt) {
   const slide=-curve*(1-grip)*speed*speed*(r.drifting ? .7 : 3.5);
   const before=r.lane;
   const after=before+(r.turnRate+slide+r.pushSpeed)*dt;
-  r.lane=clampLane(after);
+  r.lane=after;
   r.steerSpeed=(r.lane-before)/dt;
   r.heading=approach(r.heading,r.turnRate*(r.drifting?.025:.012),12,dt);
   r.slideYaw=approach(r.slideYaw,r.knockTime>0?clamp(r.pushSpeed*.065,-.78,.78):0,13,dt);
   r.spinTime=Math.max(0,r.spinTime-dt);
   r.spin=r.spinTime>0 ? Math.PI*2*(1-r.spinTime/.68) : 0;
   r.pushSpeed*=Math.exp(-(r.knockTime>0?1.85:6.5)*dt);
-  const knockedOut=r.knockTime>0 && Math.abs(after)>LANE_LIMIT && r.pushSpeed*after>0;
+  const atEdge=Math.abs(after)>LANE_LIMIT;
   r.knockTime=Math.max(0,r.knockTime-dt);
-  return knockedOut?Math.sign(after):0;
+  return atEdge?Math.sign(after):0;
 }
 
 
@@ -110,6 +109,7 @@ export function manualSteer(r,input,dt,road){
     target=side*Math.min(2.2+.45*grip,arcRate*skill*curvature);
     slipTarget=side*(.41+.25*into);
   }
+  if(r.flying)target=input*2.65;
   r.turnRate=approach(r.turnRate,target*canSteer,side?9+grip*5:target===0?25:10+grip*5,dt);
   r.travel=angleDelta(r.travel+r.turnRate*dt,0);
   r.slip=approach(r.slip||0,slipTarget,side?10+r.drift*.55:19,dt);
@@ -131,50 +131,89 @@ export function chargeDrift(r,dt){
   r.driftTime=Math.min(4,r.driftTime+dt*slide*load*(.55+r.drift*.08)*(r.index===0?1.35:1));
 }
 
-export function advanceHuman(r,track,pointAt,dt,scale){
+// A road coordinate is only valid while tyres have a supporting surface.
+// In the air, XYZ is authoritative and progress is reacquired on touchdown.
+export function advanceHuman(r,track,pointAt,dt,scale,world){
   const here=pointAt(r),step=r.speed*dt*scale;
-  if(here.loop){
-    // A vertical tangent cannot be projected onto the XZ plane.
+  const sideSpeed=r.pushSpeed;
+  r.pushSpeed*=Math.exp(-(r.knockTime>0?1.85:6.5)*dt);
+  r.knockTime=Math.max(0,r.knockTime-dt);
+  if(here.loop&&!r.free&&r.grounded){
     const turn=angleDelta(r.travel,here.yaw);
     r.distance+=track.phaseForUnits(step*Math.cos(turn));
-    r.lane=clampLane(r.lane+step*Math.sin(turn)+dt*r.pushSpeed);
-    r.pushSpeed*=Math.exp(-5*dt);
-    r.knockTime=Math.max(0,r.knockTime-dt);
+    // The loop has a continuous raised ribbon on either side.
+    r.lane=clamp(r.lane+step*Math.sin(turn)+dt*sideSpeed,-7.54,7.54);
     return 0;
   }
-  const x=here.x+step*Math.sin(r.travel)+r.pushSpeed*dt*Math.cos(here.yaw);
-  const z=here.z+step*Math.cos(r.travel)-r.pushSpeed*dt*Math.sin(here.yaw);
-  const probe={distance:r.distance,lane:r.lane,shortcut:r.shortcut};
-  // Solve for the closest point on the same piece of asphalt. Projecting
-  // a world displacement prevents bends from dragging the kart around.
-  let end=here;
-  for(let i=0;i<3&&!end.loop;i++){
-    const dx=x-end.x,dz=z-end.z;
-    const cos=Math.cos(end.yaw),sin=Math.sin(end.yaw);
-    probe.distance+=track.phaseForUnits(dx*sin+dz*cos);
-    probe.lane+=dx*cos-dz*sin;
-    end=pointAt(probe);
+  const prev=r.free||here;
+  const dx=step*Math.sin(r.travel)+sideSpeed*dt*Math.cos(here.yaw);
+  const dz=step*Math.cos(r.travel)-sideSpeed*dt*Math.sin(here.yaw);
+  const next={x:prev.x+dx,z:prev.z+dz,y:prev.y};
+  const airborne=!r.grounded&&r.grounded!==undefined;
+  if(airborne){
+    if(!r.free){
+      r.verticalVelocity+=(r.surfaceV||0);
+      if(here.loop){
+        const along=r.speed*scale;
+        r.verticalVelocity=along*Math.sin(here.pitch)+r.verticalVelocity*Math.cos(here.pitch);
+        if(Math.cos(here.pitch)<0)r.travel=r.bearing=angleDelta(r.travel,Math.PI);
+        r.speed*=Math.abs(Math.cos(here.pitch));
+      }
+    }
+    next.y+=(r.free?0:r.jumpY)+r.verticalVelocity*dt;
   }
-  r.distance=probe.distance;
-  r.heading=angleDelta(r.bearing,end.yaw);
-  r.pushSpeed*=Math.exp(-(r.knockTime>0?1.85:6.5)*dt);
-  const side=Math.sign(probe.lane);
-  const outside=Math.abs(probe.lane)>LANE_LIMIT;
-  const launch=outside&&r.knockTime>0&&r.pushSpeed*side>0;
-  r.knockTime=Math.max(0,r.knockTime-dt);
-  r.lane=clampLane(probe.lane);
-  if(!outside)return 0;
-  const edge=edgeAt(track,r.distance,side);
-  if(edge<0&&!r.flying&&r.recovery<=0&&r.shield<=0)return side;
-  if(!edge&&launch)return side;
-  if(edge>0&&launch)r.pushSpeed*=-.24;
-  // A barrier touch costs speed. Never point the kart along the track
-  // automatically. A severe impact can throw it off the circuit.
-  const normal=side*Math.sin(angleDelta(r.travel,end.yaw));
-  if(!edge&&r.speed*normal>4.5 && r.recovery<=0 && r.shield<=0)return side;
-  if(normal>0){
-    r.speed=Math.max(0,r.speed-dt*Math.min(1,r.speed/3)*(2.6+12*normal));
-    r.scrape=.22;
+  if(!airborne){
+    const ahead=track.sample(r.distance+track.phaseForUnits(step*Math.cos(r.heading)));
+    if(ahead.loop){
+      r.distance+=track.phaseForUnits(step*Math.cos(r.heading));
+      return 0;
+    }
   }
+  let surface=world.surface(next.x,next.z,next.y);
+  const hit=world.collision(next,airborne||!surface);
+  if(hit){
+    if(!surface&&hit.type!=='rail'&&hit.type!=='roof'){
+      r.free=next;
+      return Math.sign(r.lane)||1;
+    }
+    // Slide along the face rather than clamping to a notional lane width.
+    if(Math.abs(hit.y)>.7){
+      next.y=prev.y;
+      r.verticalVelocity=0;
+    }else{
+      const into=Math.min(0,dx*hit.x+dz*hit.z);
+      next.x+=hit.x*(.04-into);
+      next.z+=hit.z*(.04-into);
+      r.speed=Math.max(0,r.speed+into*.33);
+      r.pushSpeed=0;
+      r.scrape=.18;
+      surface=world.surface(next.x,next.z,next.y);
+    }
+  }
+  const slope=surface?(surface.y-prev.y)/dt:0;
+  const crest=!hit&&r.scrape<=0&&!airborne&&surface&&r.surfaceV!=null&&r.surfaceV-slope>Math.max(.55,21*dt);
+  if(crest||(!surface&&!airborne)){
+    r.verticalVelocity=r.surfaceV||0;
+    next.y+=r.verticalVelocity*dt;
+    r.airTime=0;r.jumpCharge=.48;r.flightSpent=false;
+  }
+  const landed=surface&&prev.y>=surface.y-Math.max(.12,step*1.5)&&next.y<=surface.y+.008&&
+    (r.verticalVelocity<=0||prev.y>surface.y);
+  if(surface&&!crest&&(!airborne||landed)){
+    const delta=angleDelta(surface.phase,r.distance);
+    r.distance+=delta;
+    if(r.free)r.previousDistance=r.distance;
+    r.lane=surface.lane;r.shortcut=surface.shortcut;
+    r.surfaceV=airborne||hit?null:slope;
+    r.free=null;r.grounded=true;r.jumpY=0;r.verticalVelocity=0;r.flying=false;
+    r.heading=angleDelta(r.bearing,pointAt(r).yaw);
+    return 0;
+  }
+  r.free=next;
+  r.grounded=false;
+  r.drifting=false;r.driftSide=0;
+  r.heading=angleDelta(r.bearing,r.travel);
+  r.jumpY=surface?Math.max(.01,next.y-surface.y):.01;
+  if(next.y<=world.ground(next.x,next.z))return Math.sign(r.lane)||1;
   return 0;
 }

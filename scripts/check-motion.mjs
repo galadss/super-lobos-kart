@@ -1,3 +1,5 @@
+import {buildCircuitWorld} from '../src/track-world.js';
+import {Scene} from 'three';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -120,13 +122,26 @@ assert(netInput({jump:true}).jump&&!netInput({drift:true}).jump);
 console.log('9 pilotos × 3 kits, limites de velocidade, drift independente, nitro manual e saída sem impulso OK.');
 
 const track=createCircuit(30),road=r=>track.sample(r.distance,r.lane);
+globalThis.document={createElement:()=>({getContext:()=>({createLinearGradient:()=>({addColorStop(){}}),fillRect(){},strokeRect(){},fillText(){}})})};
+const world=buildCircuitWorld(track,new Scene());
+delete globalThis.document;
 for(const kind of [1,-1]){
-  const j=track.edges.findIndex((v,i)=>i%2&&i>10&&v===kind);
+  const j=track.edges.findIndex((v,i)=>i%2&&i>10&&v===kind&&track.edges[i-2]===kind&&track.edges[i+2]===kind);
   const r={...make(),lane:LANE_LIMIT,distance:TAU*j/track.edges.length};
   r.travel=r.bearing=road(r).yaw+1.1;
-  const out=advanceHuman(r,track,road,1/144,10);
-  assert.equal(out,kind===1?0:1);
-  if(kind===1)assert(r.scrape>0);
+  r.heading=1.1;r.grounded=true;
+  for(let k=0;k<9&&!r.free;k++)assert.equal(advanceHuman(r,track,road,1/144,10,world),0);
+  if(kind===1){
+    assert(r.scrape>0&&!r.free);
+    const p=track.sample(r.distance,8.5);
+    assert(world.collision(p,false));
+    assert(!world.collision({...p,y:p.y+2},false));
+  }else{
+    assert(r.free&&!r.grounded);
+    r.free.y=world.ground(r.free.x,r.free.z)+.001;
+    r.verticalVelocity=-2;r.jumpY=.01;
+    assert.equal(advanceHuman(r,track,road,1/144,10,world),1);
+  }
 }
 console.log('Drift, contraesterço, três níveis de faíscas, '+tunnels+' túneis, '+drops+' pistas com queda e 38 arquivos de áudio OK.');
 import {createProgress,feat} from '../src/achievements.js';

@@ -1,4 +1,4 @@
-import {KART_WIDTH, KART_LENGTH, clampLane} from './road.js';
+import {KART_WIDTH, KART_LENGTH} from './road.js';
 
 const HALF_W = KART_WIDTH / 2;
 const HALF_L = KART_LENGTH / 2;
@@ -16,7 +16,7 @@ function footprint(racer, pointAtRacer) {
 // Project both chassis onto the lateral and forward axes of each kart.
 // World coordinates also handle the lap seam and cars on separate branches.
 function overlap(a, b, track) {
-  if((a.loop||b.loop||a.steep||b.steep)&&!a.racer.shortcut&&!b.racer.shortcut){
+  if((a.loop||b.loop||a.steep||b.steep)&&!a.racer.free&&!b.racer.free&&!a.racer.shortcut&&!b.racer.shortcut){
     // Unroll the road for the footprint test on vertical and inverted sections.
     const delta=(b.racer.distance-a.racer.distance)/(Math.PI*2);
     const dz=(delta-Math.round(delta))*track.length;
@@ -41,12 +41,9 @@ function overlap(a, b, track) {
 function separateSides(a, b, sign, depth) {
   const amount = depth + SKIN;
   const share = (a.shield > 0) === (b.shield > 0) ? .5 : a.shield > 0 ? .15 : .85;
-  const startA = a.lane, startB = b.lane;
-  a.lane = clampLane(startA - sign*amount*share);
-  // Transfer any correction blocked by the edge to the other kart.
-  b.lane = clampLane(startB + sign*amount + a.lane-startA);
-  a.lane = clampLane(startA - sign*amount + b.lane-startB);
-  return Math.abs(a.lane-startA) + Math.abs(b.lane-startB) >= depth;
+  a.lane-=sign*amount*share;
+  b.lane+=sign*amount*(1-share);
+  return true;
 }
 
 function bumpSides(a, b, sign) {
@@ -89,6 +86,22 @@ export function resolveKartContacts(racers, track, pointAtRacer, time, onContact
         // the trailing kart fall in line instead of pinning it in a pack.
         const wedged = pass >= 12 && hit.side > .06;
         let lateral = !wedged && hit.side < hit.along;
+        if(a.free||b.free){
+          // Lanes have no meaning during free flight. Resolve in world space.
+          const dx=cars[i].x-cars[j].x,dz=cars[i].z-cars[j].z;
+          const gap=Math.hypot(dx,dz),amount=(Math.min(hit.side,hit.along)+SKIN)/(a.free&&b.free?2:1);
+          for(const r of [a,b])if(r.free){
+            const push=r===a?amount:-amount;
+            r.free.x+=push*(gap?dx/gap:1);
+            r.free.z+=push*(gap?dz/gap:0);
+          }
+          if(fresh){
+            a.contactUntil[b.index]=b.contactUntil[a.index]=time+.38;
+            onContact(rear,front,lateral,closing);
+          }
+          cars[i]=footprint(a,pointAtRacer);cars[j]=footprint(b,pointAtRacer);
+          continue;
+        }
         if (lateral) lateral = separateSides(a,b,hit.sign,hit.side);
         if (!lateral) {
           rear.distance -= track.phaseForUnits(hit.along + SKIN);

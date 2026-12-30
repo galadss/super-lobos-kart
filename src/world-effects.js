@@ -70,7 +70,9 @@ function ribbons(root,track){
     const liquid={glass:'#03bdf9',water:'#1282a9',wave:'#2aafc2'}[name];
     const mat=new T.MeshBasicMaterial({color:liquid||name,side:T.DoubleSide,toneMapped:false,
       transparent:!!liquid,opacity:name==='glass'?.19:.81,depthWrite:!liquid});
-    mesh(root,geo,mat);
+    const panel=mesh(root,geo,mat);
+    if(['glass','#54fff7','#164364','#3bfff6','#427d9a'].includes(name))panel.userData.solid='roof';
+    if(name==='#153160')panel.userData.solid='rail';
   }
 }
 // Instanced low-poly scenery. One draw call per shape regardless of circuit size.
@@ -88,6 +90,7 @@ function scatter(root){
         emissive:kind==='bubble'?0x18aac7:0,transparent:kind==='bubble',opacity:kind==='bubble'?.68:1}));
       const group=new T.InstancedMesh(geometry,material,rows.length);
       rows.forEach(([matrix,color],i)=>{group.setMatrixAt(i,matrix);group.setColorAt(i,color)});
+      if(kind==='stone'||kind==='cone'||kind==='block')group.userData.solid='land';
       root.add(group);
       if(kind==='bubble'||kind==='fish'||kind==='tail')moving.push({group,bubbles:kind==='bubble'});
     }
@@ -105,6 +108,7 @@ function aquatic(track,random,add){
       const p=track.sample(u*tau,side*(16+random()*12));
       if(p.loop)continue;
       const {x,y,z,yaw}=p;
+      if(side<0&&u>.29&&u<.4)continue;
       const base=deep?Math.min(y-9,-9):y-3;
       const high=5+random()*10;
       add('stone',vec(x,base,z),[5,high,5],'#146b85',yaw);

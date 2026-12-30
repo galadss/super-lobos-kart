@@ -1,3 +1,4 @@
+import {roadIndex} from '../src/world-contact.js';
 import assert from 'node:assert/strict';
 import {CIRCUITS, GRAND_PRIX, createCircuit, TAU} from '../src/circuits.js';
 import {DECORATIONS, OBSTACLES} from '../src/track-assets.js';
@@ -40,6 +41,7 @@ const road=r=>track.sample(r.distance,r.lane);
 function kart(drifting){
  return {...drivers[4],speed:8,lane:0,distance:0,heading:0,turnRate:0,pushSpeed:0,slideYaw:0,spinTime:0,knockTime:0,recovery:0,drifting};
 }
+const physics={surface:roadIndex(track,makeShortcut(track)),collision:()=>null,ground:()=>-99};
 const r=kart(false);
 const bend=track.samples.findIndex((s,j)=>Math.abs(angleDelta(road({distance:j*TAU/track.samples.length+track.phaseForUnits(10)}).yaw,Math.atan2(s.dx,s.dz)))>.14);
 assert(bend>=0);
@@ -47,7 +49,7 @@ r.distance=bend*TAU/track.samples.length;
 const start=road(r);
 for(let i=0;i<36;i++){
   manualSteer(r,0,1/144,road(r));
-  advanceHuman(r,track,road,1/144,10);
+  advanceHuman(r,track,road,1/144,10,physics);
 }
 assert(Math.abs(angleDelta(start.yaw,r.bearing))<1e-8);
 assert(Math.abs(r.lane)>1);

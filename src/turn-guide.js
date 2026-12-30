@@ -1,6 +1,6 @@
 import {angleDelta,driftTier} from './handling.js';
 
-export function drawTurnGuide(ui,driver,track,reverse){
+export function drawTurnGuide(ui,driver,track,reverse,navigation){
   const guide=ui.querySelector('.turn-guide');
   if(!guide)return;
   const prompt=guide.querySelector('b');
@@ -27,6 +27,7 @@ export function drawTurnGuide(ui,driver,track,reverse){
       cue=!angle?'DRIFT':(driver.slip>0?'❮ DRIFT  '+angle+'°':'DRIFT  '+angle+'° ❯');
     }
   }
+  if(navigation&&!driver.ejected)cue=navigation;
   if(prompt.textContent!==cue)prompt.textContent=cue;
   guide.hidden=!cue;
 }

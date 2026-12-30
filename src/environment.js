@@ -25,13 +25,13 @@ export function prepareEnvironment(track){
     if(u>.292&&u<.398)continue;
     const covered=inTunnel(track,u*tau)||track.tubes.some(([a,b])=>u>=a&&u<=b);
     const loop=track.loops.some(l=>d>=l.start-66&&d<=l.end+27);
-    if(!track.drop&&!covered&&!loop)continue;
+
     const a=track.sample(track.phaseForUnits(d-16)),b=track.sample(track.phaseForUnits(d+16));
     const bend=Math.sin(b.yaw-a.yaw);
     for(const side of [-1,1]){
       const interval=(d+i*97+(side>0?117:0))%265;
-      const guard=covered||loop||d<128||d>track.length-75||side*bend<-.22||interval<172;
-      track.edges[2*j+(side>0?1:0)]=guard?1:-1;
+      const guard=covered||loop||d<128||d>track.length-75||side*bend<-.22||interval<(track.drop?162:101);
+      track.edges[2*j+(side>0?1:0)]=guard?1:track.drop?-1:0;
     }
   }
 }

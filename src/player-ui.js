@@ -51,13 +51,13 @@ export function mountControls(ui,useItem,tapped){
   resetTouch();
   const panel=document.createElement('div');
   panel.className='touch-drive';
-  const key=(code,label,desc=label)=>`<button type="button" data-touch="${code}" class="medallion" aria-label="${desc}">${art('rim')}${glyph(code)}<span>${label}</span></button>`;
+  const key=(code,label,desc=label)=>`<button type="button" data-touch="${code}" class="medallion" aria-label="${desc}">${art('rim')}${glyph(code)}${code==='Space'?glyph('Wings'):''}<span>${label}</span></button>`;
   panel.innerHTML=`<div class="steering-stick" role="slider" aria-label="Direção" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
     ${art('stick')}<div class="stick-thumb"></div>
   </div>
   ${key('KeyC','Olhar','Olhar para trás')}
   ${key('KeyF','Manobra')}${key('ShiftLeft','Nitro')}
-  ${key('Space','Pulo','Pular, toque duas vezes para voar')}
+  ${key('Space','Pulo','Pular ou voar no ar')}
   ${key('KeyX','Drift','Segure para derrapar')}
   ${key('KeyS','Freio')}${key('KeyW','Gás','Acelerar')}`;
   ui.querySelector('.race-interface').appendChild(panel);
@@ -77,6 +77,7 @@ export function mountControls(ui,useItem,tapped){
     const limit=Math.max(1,Math.hypot(x,y)/radius);
     const axis=Math.min(1,Math.max(0,(Math.abs(x)/radius-.085)/.915));
     touch.steer=-Math.sign(x)*axis;
+    touch.pitch=-Math.sign(y)*Math.min(1,Math.max(0,(Math.abs(y)/radius-.14)/.86));
     thumb.style.transform='translate('+x/limit+'px,'+y/limit+'px)';
     stick.setAttribute('aria-valuenow',Math.round(-touch.steer*100));
   }
@@ -88,7 +89,7 @@ export function mountControls(ui,useItem,tapped){
   stick.onpointermove=steer;
   stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
     if(e.pointerId!==stickPointer)return;
-    touch.steer=0;stickPointer=null;
+    touch.steer=touch.pitch=0;stickPointer=null;
     stick.classList.remove('held');thumb.style.removeProperty('transform');
     stick.setAttribute('aria-valuenow','0');
   };
@@ -111,7 +112,11 @@ export function mountControls(ui,useItem,tapped){
     button.onpointermove=e=>{
       if(!pointers.has(e.pointerId))return;
       const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-touch]');
-      if(target&&target!==pointers.get(e.pointerId)){pointers.set(e.pointerId,target);apply()}
+      // Sliding between the two actions must not turn a drift into a jump.
+      const from=pointers.get(e.pointerId);
+      if(!target||from===target)return;
+      if([from,target].some(el=>['Space','KeyX'].includes(el.dataset.touch)))return;
+      pointers.set(e.pointerId,target);apply();
     };
     button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
       if(pointers.delete(e.pointerId))apply();

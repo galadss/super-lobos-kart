@@ -48,7 +48,7 @@ export function resolveCrates(S,dt,onCollect){
     if(!c.active)continue;
     let winner=null,first=Infinity;
     for(const r of S.racers){
-      if(r.ejected||r.finished||r.jumpY>2.4)continue;
+      if(r.free||r.ejected||r.finished||r.jumpY>2.4)continue;
       const travel=r.distance-r.previousDistance;
       if(!(travel>0))continue;
       const crossing=c.phase+(1+Math.floor((r.previousDistance-c.phase)/TAU))*TAU;
@@ -94,10 +94,10 @@ export function stealBoxes(S,track,dt,onCollect,onSteal){
   for(const r of S.racers){
     if(!r.reserve||r.ejected||r.finished)continue;
     r.protectCargo=Math.max(0,(r.protectCargo||0)-dt);
-    if(r.protectCargo||r.shield>0)continue;
+    if(r.free||r.protectCargo||r.shield>0)continue;
     let nearest=Infinity,thief;
     for(const q of S.racers){
-      if(q===r||q.ejected||q.finished||!q.items.includes(null)||q.spinTime>0)continue;
+      if(q.free||q===r||q.ejected||q.finished||!q.items.includes(null)||q.spinTime>0)continue;
       const gap=(r.distance-q.distance)/TAU;
       const behind=(gap-Math.round(gap))*track.length;
       const index=Math.max(0,Math.min(r.reserve-1,Math.round((behind-spacing(0))/1.75)));
@@ -133,6 +133,7 @@ export function cargoRenderer(scene,box){
         const h=c.height+.1*Math.sin(4*S.time+i);
         const a=p.pitch||0;
         pose.position.set(p.x-h*Math.sin(a)*Math.sin(p.yaw),p.y+h*Math.cos(a),p.z-h*Math.sin(a)*Math.cos(p.yaw));
+        if(r.free)pose.position.set(r.free.x-spacing(i)*Math.sin(r.travel),r.free.y+.86,r.free.z-spacing(i)*Math.cos(r.travel));
         pose.rotation.set(-a,p.yaw,0,'YXZ');
         pose.rotateY(S.time*2+i);
         pose.scale.setScalar(.67);

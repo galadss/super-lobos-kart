@@ -511,6 +511,7 @@ body[data-view="home"] canvas {
 .browser-ready i { margin: 0 12px; color: #38ddff; font-style: normal; font-size: 20px; }
 .home-footer .controller-status { display: none; }
 
+@media (max-width: 1300px) { .home-footer .browser-ready { display:none } }
 @media (max-width: 1180px) {
   .pack-card { width: 34vw; grid-template-columns: 38% 1fr; }
   .pack-card p { font-size: 11px; }

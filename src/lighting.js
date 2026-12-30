@@ -88,9 +88,9 @@ export function roadside(root,track,boxes,material){
       }
     }
   }
-  boxes(root,guard,material('#172d48',.34));
-  boxes(root,poles,material('#26314b',.26));
-  boxes(root,stripe,material('#48eaff',1.58));
+  boxes(root,guard,material('#172d48',.34),'rail');
+  boxes(root,poles,material('#26314b',.26),'post');
+  boxes(root,stripe,material('#48eaff',1.58),'rail');
   boxes(root,caution,material('#ff510d',1.85));
   boxes(root,bulbs,material('#fff1bd',4));
   if(!track.tunnel)return;
@@ -125,6 +125,6 @@ export function roadside(root,track,boxes,material){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(ix);
     const m=new T.MeshBasicMaterial({color,side:T.DoubleSide,toneMapped:false});
-    m.userData.transient=true;tileSurface(root,g,m);
+    m.userData.transient=true;tileSurface(root,g,m,'roof');
   }
 }

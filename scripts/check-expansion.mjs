@@ -35,7 +35,10 @@ assert.equal(ale.air,5.3);
 const pilot={...ale,grounded:true,stamina:ale.air,airRest:0,airTime:0,jumpY:0};
 updateFlight(pilot,.01,true,false);
 assert(!pilot.flying);
-pilot.grounded=false;pilot.airTime=.3;
+// A ramp can leave the kart airborne beyond the old double-tap window.
+pilot.grounded=false;pilot.airTime=1.6;
+updateFlight(pilot,.01,false,false);
+assert(!pilot.flying);
 updateFlight(pilot,.01,true,false);
 assert(pilot.flying);
 for(let j=0;j<531;j++)updateFlight(pilot,.01,false,false);

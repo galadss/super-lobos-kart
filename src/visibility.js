@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // Cull terrain and road by tile, keeping a single set of vertex buffers.
-export function tileSurface(root,geometry,material){
+export function tileSurface(root,geometry,material,solid){
   const {position}=geometry.attributes,src=geometry.index.array;
   const cells=new Map();
   for(let i=0;i<src.length;i+=3){
@@ -17,7 +17,7 @@ export function tileSurface(root,geometry,material){
     for(const i of indices)bounds.expandByPoint(point.fromBufferAttribute(position,i));
     part.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
     const mesh=new T.Mesh(part,material);
-    mesh.userData.tile=true;mesh.receiveShadow=true;root.add(mesh);
+    mesh.userData.solid=solid;mesh.userData.tile=true;mesh.receiveShadow=true;root.add(mesh);
   }
 }
 
