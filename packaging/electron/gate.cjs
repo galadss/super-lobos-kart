@@ -14,7 +14,7 @@ async function latestVersion(request=fetch){
   return version;
 }
 function gate({current,updater,report,play,latest=latestVersion}){
-  let busy=false,state={stage:'checking',current};
+  let busy=false,state={stage:'idle',current};
   const show=(stage,detail={})=>{
     state={current,stage,...detail};report(state);
   };
@@ -30,12 +30,13 @@ function gate({current,updater,report,play,latest=latestVersion}){
   });
   async function run(action='check'){
     if(busy||state.stage==='game'||state.stage==='installing')return;
-    if(action==='play'&&state.stage!=='ready')return;
+    if(!['check','play','update'].includes(action))return;
+    if(action==='play'&&!['idle','ready','offline','pending','launchError'].includes(state.stage))return;
     if(action==='update'&&!['outdated','failed'].includes(state.stage))return;
     busy=true;
     let version;
     try{
-      if(action!=='poll')show('checking');
+      show('checking');
       version=await latest();
       if(version===current){
         if(action==='play'){
@@ -47,7 +48,7 @@ function gate({current,updater,report,play,latest=latestVersion}){
       const diff=published.findIndex((value,i)=>value!==installed[i]);
       if(diff===-1||published[diff]<installed[diff]){show('pending',{version});return}
       if(action!=='update'){
-        show(state.stage==='failed'&&state.version===version?'failed':'outdated',{version});
+        show('outdated',{version});
         return;
       }
       show('downloading',{version,percent:0});

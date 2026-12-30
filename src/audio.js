@@ -13,6 +13,7 @@ const slew=(param,v,ctx,delay=.048)=>param.setTargetAtTime(v,ctx.currentTime,del
 
 export function createAudio(){
   const volume={music:read('music',.5),effects:read('effects',.75)};
+  let master,muted=false;
   let ctx,fx,songs,engine,skid,track,requested=-1,loaded=-1,buffer;
   let previous={},active=false,ended=false,lastCrash=-1;
   const bank=new Map();
@@ -38,7 +39,7 @@ export function createAudio(){
       if(!Audio)return;
       ctx=new Audio({latencyHint:'interactive'});
       const limiter=ctx.createDynamicsCompressor();
-      limiter.threshold.value=-7;limiter.ratio.value=8;limiter.connect(ctx.destination);
+      limiter.threshold.value=-7;limiter.ratio.value=8;master=gain(ctx.destination,muted?0:1);limiter.connect(master);
       fx=gain(limiter,volume.effects);songs=gain(limiter,volume.music);
       for(const id of clips)decode(id).then(data=>{
         bank.set(id,data);
@@ -150,6 +151,10 @@ export function createAudio(){
   document.addEventListener('click',e=>{
     if(e.target.closest('button')&&!e.target.closest('.touch-drive'))pulse(470,850,.07,.075);
   },true);
-  return {volume,cycle,play,reset,step,unlock,
+  function toggleMute(){
+    muted=!muted;
+    if(master)slew(master.gain,muted?0:1,ctx,.012);
+  }
+  return {get muted(){return muted},toggleMute,volume,cycle,play,reset,step,unlock,
     status:()=>({state:ctx?.state,clips:bank.size,loaded,playing:!!track&&active,engine:engine?.amp.gain.value,skid:skid?.amp.gain.value,music:track?.amp.gain.value})};
 }

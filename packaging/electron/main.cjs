@@ -7,7 +7,7 @@ const {gate}=require('./gate.cjs');
 const gameRoot=app.isPackaged?path.join(__dirname,'game'):path.resolve(__dirname,'../../dist');
 const launcherURL=pathToFileURL(path.join(__dirname,'launcher/index.html')).href;
 const webPreferences={nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true};
-let launcher,game,control,timer;
+let launcher,game,control;
 protocol.registerSchemesAsPrivileged([{scheme:'slk',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 function protect(win){
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -26,7 +26,6 @@ async function openGame(){
   protect(win);
   try{await win.loadURL('slk://app/index.html')}
   catch(err){win.destroy();throw err}
-  clearInterval(timer);
   game=win;
   win.on('closed',()=>{game=null;app.quit()});
   win.maximize();win.show();launcher.close();
@@ -48,13 +47,9 @@ async function main(){
     if(action==='minimize')launcher.minimize();
     if(['check','update','play'].includes(action))control.run(action);
   });
-  launcher.on('closed',()=>clearInterval(timer));
   launcher.webContents.on('did-finish-load',()=>report(control.state));
   await launcher.loadURL(launcherURL);
   launcher.show();
-  control.run();
-  timer=setInterval(()=>control.run('poll'),20000);
-  launcher.on('focus',()=>control.run('poll'));
 }
 if(!app.requestSingleInstanceLock())app.quit();
 else{

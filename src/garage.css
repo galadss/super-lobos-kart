@@ -67,11 +67,4 @@
  .kit-preview span{font-size:14px;top:4px;left:4px}
  .kit-preview small{bottom:4px;left:4px}
 }
-.flight-meter{position:absolute;bottom:calc(100% + 6px);left:0;width:100%;display:flex;align-items:center;gap:8px;padding:6px 9px;color:#defbff;background:#041b33dd;font:900 11px 'Barlow Condensed',sans-serif;letter-spacing:.05em}
-.flight-meter i{flex:1;display:block;height:5px;background:linear-gradient(90deg,#76ffd6 var(--energy),#284458 var(--energy))}
-.flight-meter.active{background:#06697d;color:white}
-.speed-cluster:has(.flight-meter){clip-path:none}
-@media(any-pointer:coarse){.flight-meter{padding:4px 6px;gap:4px;font-size:9px;bottom:100%}}
-
 body[data-view=garage] .fullscreen-toggle{right:3vw!important;top:2vh!important;left:auto!important}
-body[data-view=race] .fullscreen-toggle{right:calc(4vw + 54px)!important}

@@ -20,7 +20,9 @@ Escolha **Teste rápido** ou entre em **Singleplayer**, escolha um campeonato e 
 | Poderes | Q, E | Pressionar os analógicos |
 | Pausa ou menu online | Esc | Start |
 
-No celular use os comandos por toque, de preferência na horizontal. Toque nos espaços de item para ativar os poderes.
+No celular, arraste o analógico à esquerda. Quanto mais longe do centro, mais o kart vira. É possível acelerar, virar e usar o pulo ou um poder ao mesmo tempo. Toque duas vezes em **Pulo · Drift** para voar. O botão de som silencia a partida e mantém os volumes escolhidos em Opções.
+
+O minimapa acompanha seu kart em tempo real. A seta vermelha indica sua direção. A linha dourada mostra o caminho à frente e o tracejado azul marca o atalho. Os pontos têm a cor dos adversários e aparecem apenas enquanto eles estiverem dentro da região visível. O campo de visão aumenta com a velocidade.
 
 ## Oficina e voo
 
@@ -57,7 +59,7 @@ A central na Vercel guarda o diretório e a sinalização em um Blob privado. No
 ## Aplicativos
 
 - [Windows x64](https://github.com/galadss/super-lobos-kart/releases/latest/download/Super-Lobos-Kart-Setup.exe) usa o Electron. O assistente inclui o jogo, o Chromium e o Node.js. Escolha a pasta e mantenha marcada a opção de executar ao concluir. O atalho abre o launcher. O pacote não tem certificado de assinatura de editor.
-- O launcher precisa de internet para validar a versão estável publicada no GitHub. Verifica ao abrir, ao receber foco, a cada 20 segundos e ao clicar em **Jogar**. Se a versão estiver atrasada, use **Atualizar** e conclua a instalação. Se a verificação falhar, use **Tentar de novo**. Uma corrida em andamento não é interrompida.
+- O launcher precisa de internet para validar a versão estável publicada no GitHub. A consulta acontece ao clicar em **Jogar** ou em **Verificar atualizações**. Se o jogo estiver atualizado, **Jogar** abre a corrida no mesmo clique. Se a versão estiver atrasada, use **Atualizar** e conclua a instalação. Se a verificação falhar, clique outra vez em **Jogar**. Uma corrida em andamento não é interrompida.
 - Quem instalou o antigo cliente WebView2 da versão 1.0 precisa executar uma vez o instalador Electron. A partir daí as atualizações ficam disponíveis no launcher.
 - Linux usa um pacote Debian para Debian ou Ubuntu com Python 3 e Chromium ou Google Chrome. O aplicativo abre um servidor HTTP restrito ao loopback na porta 57134.
 - Android 8 ou superior usa Android System WebView atualizado e OpenGL ES 3. O APK é assinado com uma chave própria do projeto.

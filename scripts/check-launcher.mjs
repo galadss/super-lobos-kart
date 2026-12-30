@@ -29,11 +29,18 @@ const updater=Object.assign(new EventEmitter(),{
  quitAndInstall(){installed++}
 });
 const states=[];
+let checks=0;
 const make=()=>gate({current,updater,play:async()=>opened++,report:s=>states.push(s.stage),
-  latest:async()=>{if(!remote)throw Error('Conexão indisponível simulada');return remote}});
+  latest:async()=>{checks++;if(!remote)throw Error('Conexão indisponível simulada');return remote}});
+const initial=make();
+assert.equal(initial.state.stage,'idle');
+assert.equal(checks,0);
+await Promise.all([initial.run('play'),initial.run('play')]);
+assert.equal(opened,1);assert.equal(checks,1);
+opened=0;
 const client=make();
 await client.run('check');assert.equal(client.state.stage,'ready');
-// Publish while the launcher is open. Even a click before the next poll is gated.
+// A release published after an explicit check is detected on Play.
 remote='1.2.0';
 await client.run('play');assert.equal(client.state.stage,'outdated');assert.equal(opened,0);
 await client.run('update');assert.equal(client.state.stage,'failed');assert.equal(downloaded,0);
@@ -44,5 +51,5 @@ const offline=make();
 await offline.run();await offline.run('play');assert.equal(opened,0);
 assert.equal(offline.state.stage,'offline');
 remote='1.0.0';await offline.run();assert.equal(offline.state.stage,'pending');
-remote=current;await offline.run();await offline.run('play');assert.equal(opened,1);
+remote=current;await offline.run('play');assert.equal(opened,1);
 console.log('Sorteio em duas colunas, bloqueio offline e por versão, atualização e abertura OK.');

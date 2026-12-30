@@ -45,6 +45,8 @@ import {packRace,readRace,netInput,interpolatePack} from './network.js';
 import {createAudio} from './audio.js';
 import {createProgress,feat,guide} from './achievements.js';
 import './achievements.css';
+import {mountHUD,paintItem} from './race-hud.js';
+import './race-hud.css';
 const progress=createProgress({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 const mixer=createAudio();
 const S={gpIndex:0,circuitIndex:0,championship:false,round:0,cupScores:[],view:'home',selected:4,racers:[],crates:[],hazards:[],ramps:[],obstacles:[],secret:null,particles:null,paused:false,countdown:3,time:0,nitro:26,score:0,message:'',messageTime:0,lookBack:false,settings:{shake:true,snow:true},padFamily:'keyboard',padName:'',padIndex:-1,oldButtons:[],focus:0,repeat:0,optionReturn:'home'};
@@ -497,8 +499,31 @@ function renderCharacters(){
   bind();refreshController();
 }
 function renderOptions(){const f=S.padName?families[S.padFamily]:null,rows=f?[['ACELERAR',f.rt],['FREAR',f.lt],['TURBO NITRO',f.rb],['OLHAR PARA TRÁS',f.north],['PULO / VOO',f.south+' / 2× '+f.south],['MANOBRA NO AR',f.west],['DRIFT','SEGURE '+f.south+' AO ATERRISSAR'],['ITENS',f.l3+' / '+f.r3]]:[['ACELERAR','W / ↑'],['FREAR','S / ↓ — desacelera gradualmente'],['TURBO NITRO','SHIFT'],['OLHAR PARA TRÁS','C (segure)'],['PULO / VOO','ESPAÇO (segure) / 2× ESPAÇO'],['MANOBRA NO AR','F'],['DRIFT','ESPAÇO + direção ao pousar'],['ITENS','Q / E']];setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração de câmera</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><p class="settings-note">Drift · Pule virando e mantenha o pulo. Vire para dentro para fechar a curva ou para fora para abrir. Solte o pulo para usar o turbo.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
-function renderRaceHUD(){setView('race');const d=drivers[S.selected];ui.innerHTML='<div class="race-interface"><div hidden class="turn-guide"><b></b><i hidden></i></div><header class="race-header"><div class="race-title"><span>🐺</span><b>VOLTA DA MATILHA</b><small>'+d.name.toUpperCase()+'</small></div><div class="race-readouts"><div><small>VOLTA</small><b id="lap">1 / 3</b></div><div><small>POSIÇÃO</small><b id="place">'+(S.racers[S.selected].slot+1)+'º</b></div><div><small>TEMPO</small><b id="time">00:00.00</b></div></div><button class="race-pause" data-action="pause">Ⅱ</button></header><div class="speed-cluster"><div class="flight-meter"><span>VOO</span><i></i></div><div class="speed-number"><b id="speed">000</b><small>KM/H</small></div><div class="gear"><b id="score" style="float:right"></b>MARCHA <b id="gear">1</b><span>AUTO</span></div><div class="nitro-label"><span>❄ NITRO</span><b id="nitro">26%</b></div><div class="nitro-track"><i id="nitro-fill"></i></div></div><div class="item-cluster"><div class="item-slot" id="item0"><small>Q / L3</small><b>＋</b><span>ESPAÇO LIVRE</span></div><div class="item-slot" id="item1"><small>E / R3</small><b>＋</b><span>ESPAÇO LIVRE</span></div><span class="effect-time" id="effect-time"></span><div class="race-control-legend" id="race-controls"></div></div><div class="race-toast" id="toast"></div><div class="start-count" id="count"></div></div>';ui.querySelector('[data-action="pause"]').onclick=togglePause;setText(".race-title b",currentTrack.name.toUpperCase());setText(".race-title small",S.racers[S.selected].name);mountControls(ui,useItem,tapped);raceControls();itemsHUD();showEffects(S.racers[S.selected]);document.body.dataset.view='race';document.body.classList.add('race-active')}
-function raceControls(){const e=document.querySelector('#race-controls');if(!e)return;const f=S.padName?families[S.padFamily]:null;e.innerHTML=f?'<span>'+f.rt+' ACELERAR</span><span>'+f.lt+' FREAR</span><span>'+f.rb+' NITRO</span><span>'+f.north+' OLHAR</span><span>'+f.south+' PULO / DRIFT</span><span>'+f.west+' MANOBRA</span>':'<span>W / ↑ ACELERAR</span><span>S / ↓ FREAR</span><span>SHIFT NITRO</span><span>C OLHAR</span><span>ESPAÇO PULO / DRIFT</span><span>F MANOBRA</span>'}
+let minimap;
+function renderRaceHUD(){
+  setView('race');
+  const player=S.racers[S.selected];
+  minimap=mountHUD(ui,player,currentTrack,S.secret,mixer,togglePause);
+  mountControls(ui,useItem,tapped);
+  if(S.online){
+    const status=document.createElement('span');status.className='online-info';
+    ui.querySelector('.race-interface').appendChild(status);
+    if(spectator){
+      ui.querySelector('.touch-drive').remove();
+      ui.querySelector('#race-controls').remove();
+      ui.querySelector('#minimap').setAttribute('aria-label','A seta vermelha indica o kart acompanhado. Os pontos são os adversários próximos.');
+      ui.querySelectorAll('.item-slot').forEach(button=>button.disabled=true);
+    }
+  }
+  raceControls();itemsHUD();updateReadouts(player);
+}
+function raceControls(){
+  const el=ui.querySelector('#race-controls');if(!el)return;
+  const f=S.padName?families[S.padFamily]:null;
+  const codes=f?[f.rt,f.lt,f.rb,f.north,f.south,f.west]:['W','S','Shift','C','Espaço','F'];
+  const actions=['Gás','Freio','Nitro','Olhar','Pulo / Drift','Manobra'];
+  el.innerHTML=actions.map((name,i)=>'<span><kbd>'+codes[i]+'</kbd>'+name+'</span>').join('');
+}
 function renderPause(){S.paused=true;const o=document.createElement('div');o.className='pause-overlay';o.id='pause-overlay';o.innerHTML='<section class="pause-card"><div class="eyebrow">CORRIDA PAUSADA</div><h1>Respira, piloto.</h1><button class="primary-cta" data-action="resume">CONTINUAR <span>→</span></button><button class="pause-action" data-action="restart">↻　RECOMEÇAR CORRIDA</button><button class="pause-action" data-action="options">⚙　OPÇÕES</button><button class="pause-action" data-action="exit">←　SAIR PARA PERCURSOS</button></section>';ui.appendChild(o);o.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>act(b.dataset.action));S.focus=0;focusStyle()}
 function renderResults(){
   S.score=S.racers[S.selected].score;
@@ -543,6 +568,7 @@ function activateFocus(){
 }
 function goBack(){if(S.view==='garage'){garage.back();return}if(S.view==='lobby'){lobby.back();return}if(S.view==='results'&&S.online){act('results-course');return}if(S.view==='home')return;if(S.view==='race'){togglePause();return}if(S.view==='options'){S.optionReturn==='pause'?(renderRaceHUD(),renderPause()):renderHome();return}if(S.view==='characters'){renderCourse();return}if(S.view==='course'&&ui.querySelector('.circuit-grid')){renderGrandPrix();return}renderHome()}
 function togglePause(){if(S.view!=='race')return;
+  resetTouch();tapped.clear();
   if(lobby.active){
     const open=ui.querySelector('#net-leave');
     if(open){open.remove();return}
@@ -574,13 +600,8 @@ function startRace(){
     return r;
   });
   S.crates.forEach(c=>{c.active=true;c.respawn=0;c.group.visible=true});
-  renderRaceHUD();
-  if(S.online){
-    const status=document.createElement('span');status.className='online-info';
-    ui.querySelector('.race-interface').appendChild(status);
-    if(spectator)ui.querySelector('.touch-drive').remove();
-  }
   S.racers.forEach(placeRacer);
+  renderRaceHUD();
 }
 function useItem(slot,p=S.racers[S.selected]){
   if(spectator)return;
@@ -661,11 +682,7 @@ function itemsHUD(){
   [0,1].forEach(i=>{
     const e=document.querySelector('#item'+i);
     if(!e)return;
-    const item=p.items[i];
-    e.classList.toggle('has-item',!!item);
-    e.querySelector('small').textContent=f ? [f.l3,f.r3][i] : ['Q','E'][i];
-    e.querySelector('b').textContent=item?({Turbo:'⚡',Míssil:'➤',Banana:'🍌',Lobinho:'🐺'}[item]):'＋';
-    e.querySelector('span').textContent=item||'ESPAÇO LIVRE';
+    paintItem(e,p.items[i],f?[f.l3,f.r3][i]:['Q','E'][i]);
   });
 }
 function showEffects(p){
@@ -675,7 +692,7 @@ function showEffects(p){
   if(meter){
     meter.style.setProperty('--energy',100*p.stamina/p.air+'%');
     meter.classList.toggle('active',p.flying);
-    setText('.flight-meter span',p.flying?'VOO '+sec(p.stamina):p.stamina<.55?'RECARGA':'VOO · 2× PULO');
+    setText('.flight-meter span',p.flying?'VOO '+sec(p.stamina):p.stamina<.55?'RECARGA':'VOO · 2×');
   }
   if(p.reserve)active.push('▣ '+p.reserve+' EM RESERVA');
   if(p.shield>0)active.push('LOBINHO '+sec(p.shield));
@@ -992,6 +1009,22 @@ function stepRace(p,input,dt){
   updateMissiles(dt);
   return boosting;
 }
+function updateReadouts(p){
+  if(S.online)setText('.online-info',(spectator?'ASSISTINDO A '+p.name:lobby.host?'ANFITRIÃO':'ONLINE')+
+    '　•　'+lobby.players.length+' PILOTOS'+(lobby.ping?'　'+Math.round(lobby.ping)+' ms':''));
+  const order=raceOrder();
+  setText('#lap',clamp(Math.floor(p.distance/TAU)+1,1,3)+' / 3');
+  setText('#place',order.indexOf(p)+1+'º');
+  setText('#time',formatTime(S.time));
+  const speed=Math.round(p.speed*20);
+  setText('#speed',String(speed).padStart(3,'0'));
+  ui.querySelector('#speed-arc').setAttribute('stroke-dasharray',Math.min(100,speed/2.5)+' 100');
+  setText('#gear',String(p.speed<2.25?1:p.speed<3.9?2:p.speed<5.6?3:p.speed<7.3?4:5));
+  setText('#nitro',Math.round(p.nitro)+'%');
+  ui.querySelector('#nitro-fill').style.width=p.nitro+'%';
+  showEffects(p);
+  minimap.draw(p,S.racers,racerPoint(p));
+}
 function updateRace(dt,pad){
   if(S.paused || dt<=0)return;
   const p=S.racers[S.selected];
@@ -1001,6 +1034,7 @@ function updateRace(dt,pad){
   if(S.countdown>0){
     if(!client)S.countdown=Math.max(0,S.countdown-dt);
     if(S.online&&!client&&netClock>.08){lobby.broadcast(packRace(S,false));netClock=0}
+    if(client){S.racers.forEach(placeRacer);updateReadouts(p)}
     const c=document.querySelector('#count');
     if(c){c.textContent=S.countdown>0?String(Math.ceil(S.countdown)):'VAI!';c.classList.toggle('go',S.countdown<=0)}
     return;
@@ -1019,8 +1053,8 @@ function updateRace(dt,pad){
     jump:!!touch.Space||!!keys.Space||tapped.has('Space')||!!b[0]?.pressed,
     trick:!!touch.KeyF||!!keys.KeyF||tapped.has('KeyF')||!!b[2]?.pressed,
     steer:clamp(Math.abs(pad.x)>.16 ? -Math.sign(pad.x)*(Math.abs(pad.x)-.16)/.84 :
-      Number(!!(touch.KeyA||keys.KeyA||keys.ArrowLeft||b[14]?.pressed))-
-      Number(!!(touch.KeyD||keys.KeyD||keys.ArrowRight||b[15]?.pressed)), -1,1)
+      (touch.steer||0)+Number(!!(keys.KeyA||keys.ArrowLeft||b[14]?.pressed))-
+      Number(!!(keys.KeyD||keys.ArrowRight||b[15]?.pressed)), -1,1)
   };
   // Fast taps may release and re-press between frames. Forward the edge,
   // separately from held state, once per frame even with physics substeps.
@@ -1046,16 +1080,7 @@ function updateRace(dt,pad){
     if(S.online&&(netClock>=1/25||done)){lobby.broadcast(packRace(S,done));netClock=0}
   }
   S.racers.forEach(placeRacer);
-  if(S.online)setText('.online-info',(spectator?'ASSISTINDO A '+p.name:lobby.host?'ANFITRIÃO':'ONLINE')+
-    '　•　'+lobby.players.length+' PILOTOS'+(lobby.ping?'　'+Math.round(lobby.ping)+' ms':''));
-  const order=raceOrder();
-  setText('#lap',clamp(Math.floor(p.distance/TAU)+1,1,3)+' / 3');
-  setText('#place',order.indexOf(p)+1+'º');
-  setText('#time',formatTime(S.time));
-  setText('#speed',String(Math.round(p.speed*20)).padStart(3,'0'));
-  setText('#gear',String(p.speed<2.25?1:p.speed<3.9?2:p.speed<5.6?3:p.speed<7.3?4:5));
-  setText('#nitro',Math.round(p.nitro)+'%');
-  showEffects(p);
+  updateReadouts(p);
   if(!spectator){
     const newAwards=progress.watch(p);
     if(newAwards.length)toast('CONQUISTA   •   '+newAwards[0].toUpperCase());
@@ -1063,8 +1088,6 @@ function updateRace(dt,pad){
   drawTurnGuide(ui,p,currentTrack,S.lookBack);
   if(p.scrape>0&&S.messageTime<=0)raceMessage('BORDA   •   VIRE PARA A PISTA',.34);
   if(Math.cos(p.heading)<-.35 && S.messageTime<=0)raceMessage('SENTIDO CONTRÁRIO',.35);
-  const fill=document.querySelector('#nitro-fill');
-  if(fill)fill.style.width=p.nitro+'%';
   const t=document.querySelector('#toast');
   if(S.messageTime>0){
     setText('#toast',S.message);t?.classList.add('visible');S.messageTime-=dt;
@@ -1073,7 +1096,7 @@ function updateRace(dt,pad){
   document.body.classList.toggle('nitro-active',boosting && !p.finished);
   if(done)renderResults();
 }
-function setText(s,v){const e=document.querySelector(s);if(e)e.textContent=v}
+function setText(s,v){const e=document.querySelector(s);if(e&&e.textContent!==v)e.textContent=v}
 function updateCamera(dt){
   if(S.view==='race'&&S.racers[S.selected]){
     const p=S.racers[S.selected], road=racerPoint(p);
@@ -1137,7 +1160,7 @@ function markStartingKart(){
   if(!S.marker?.isConnected){
     S.marker=document.createElement('span');
     S.marker.className='grid-marker';
-    S.marker.textContent='VOCÊ';
+    S.marker.textContent=spectator?S.racers[S.selected].name:'VOCÊ';
     ui.querySelector('.race-interface').appendChild(S.marker);
   }
   const at=S.racers[S.selected].group.position.clone();
@@ -1244,4 +1267,27 @@ window.addEventListener('resize',()=>{
 });
 window.addEventListener('gamepadconnected',refreshController);
 window.addEventListener('gamepaddisconnected',refreshController);
+// Development-only inspection and frame stepping for the browser playtest.
+if(import.meta.env.DEV){
+  window.render_game_to_text=()=>{
+    const p=S.racers[S.selected];
+    return JSON.stringify({mode:S.view,paused:S.paused,track:currentTrack.name,
+      ...(S.view==='race'&&p?{
+        time:S.time,countdown:S.countdown,lap:ui.querySelector('#lap').textContent,
+        position:raceOrder().indexOf(p)+1,player:{index:p.index,speed:Math.round(p.speed*20),
+          x:p.group.position.x,z:p.group.position.z,heading:p.heading,lane:p.lane,phase:p.distance,
+          drifting:p.drifting,flight:p.flying,stamina:p.stamina,jump:p.jumpY,score:p.score,
+          nitro:p.nitro,items:p.items,shortcut:p.shortcut,lookBack:S.lookBack},
+        touch,muted:mixer.muted,
+        map:{coordinates:'origin=center, radius=100, x right, y down, player=(0,14), forward up',
+          racers:minimap.markers()}
+      }:{})});
+  };
+  window.advanceTime=ms=>{
+    if(S.view!=='race'||S.online||S.paused||!Number.isFinite(ms))return;
+    const steps=Math.ceil(ms*60/1000);
+    for(let i=0;i<steps&&S.view==='race';i++)updateRace(ms/steps/1000,readPad(ms/steps/1000));
+    S.last=performance.now();
+  };
+}
 renderHome();requestAnimationFrame(frame);
