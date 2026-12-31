@@ -59,5 +59,6 @@ else{
     if(win.isMinimized())win.restore();win.focus();
   });
   app.on('window-all-closed',()=>app.quit());
+  app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
   app.whenReady().then(main).catch(err=>{console.error(err);app.quit()});
 }

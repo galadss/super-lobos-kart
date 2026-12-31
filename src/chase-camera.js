@@ -65,7 +65,7 @@ export function createChaseCamera(){
     target.copy(anchor).addScaledVector(forward,back*lerp(4.6,-.5,intro))
       .addScaledVector(side,-p.lane*intro+shake).addScaledVector(up,.86);
     camera.lookAt(target);
-    const fov=55+Math.min(4.5,p.speed*.38)+(p.nitroActive?1.2:0);
+    const fov=(state.settings.fov||55)+Math.min(4.5,p.speed*.38)+(p.nitroActive?1.2:0);
     camera.fov=lerp(camera.fov,fov,damp(3.4,time));
   };
 }

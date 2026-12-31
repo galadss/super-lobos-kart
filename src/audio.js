@@ -211,6 +211,26 @@ export function createAudio(){
     if(muted)silence();
     if(master)slew(master.gain,muted?0:1,ctx,.012);
   }
-  return {get muted(){return muted},get speaking(){return playing?.id},toggleMute,volume,cycle,play,reset,step,unlock,
+  let cue=null;
+  function opening(time){
+    if(!ctx)return;
+    menuMusic(null);
+    const id=time<0||document.hidden||ctx.state!=='running'?null:time<5?'studio':'overture';
+    const offset=time-(id==='studio'?0:5);
+    if(cue&&(cue.id!==id||Math.abs(ctx.currentTime-cue.start-offset)>.35)){
+      cue.source?.stop();cue=null;
+    }
+    if(!id)return;
+    if(id==='studio'&&time>1&&!themes.has('overture'))themes.set('overture',decode('overture').catch(()=>null));
+    if(!themes.has(id))themes.set(id,decode(id).catch(()=>null));
+    if(cue)return;
+    const pending=cue={id,start:ctx.currentTime-offset};
+    themes.get(id).then(data=>{
+      if(pending!==cue||!data)return;
+      const at=ctx.currentTime-pending.start;
+      if(at<data.duration)pending.source=sound(data,id==='studio'?fx:songs,.93,false,1,at).source;
+    });
+  }
+  return {opening,get muted(){return muted},get speaking(){return playing?.id},toggleMute,volume,cycle,play,reset,step,unlock,
     status:()=>({state:ctx?.state,clips:bank.size,loaded,menu:menu&&menuId,playing:!!track&&active,engine:engine?.amp.gain.value,skid:skid?.amp.gain.value,music:track?.amp.gain.value})};
 }

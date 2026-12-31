@@ -13,6 +13,7 @@ public class Game extends Activity {
     game=new WebView(this);
     setContentView(game);
     WebSettings cfg=game.getSettings();
+    cfg.setMediaPlaybackRequiresUserGesture(false);
     cfg.setJavaScriptEnabled(true);
     cfg.setDomStorageEnabled(true);
     cfg.setAllowFileAccess(false);

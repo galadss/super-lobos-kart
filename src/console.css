@@ -1,0 +1,80 @@
+body:is([data-view=home],[data-view=options],[data-view=lobby]) .fullscreen-toggle{left:auto!important;right:2vw!important;top:2vh!important;bottom:auto!important}
+body[data-view=lobby] #ui,#ui .tuning{background:linear-gradient(111deg,#010917f5,#092849ce),repeating-linear-gradient(115deg,#48aaff14 0 1px,transparent 1px 35px)}
+#ui .tuning{display:flex;flex-direction:column;padding:5vh max(5vw,(100vw - 850px)/2);font-size:clamp(16px,1.5vw,22px)}
+.tuning header{justify-content:space-between;padding-right:50px}
+#ui .tuning header button{color:white;border:1px solid #8cb4d566;padding:9px 16px;border-radius:24px;letter-spacing:0}
+.tuning nav{margin:4vh 0 2vh;display:flex;gap:6px}
+#ui .tuning nav button,#ui .net-panel button.accent{background:#103356;flex:1;color:#e4edff;padding:12px 0;text-transform:uppercase;font:italic 900 clamp(17px,3.7vh,32px) 'Barlow Condensed'}
+#ui .tuning nav button:is(.active,:hover),#ui .net-panel button.accent{background:linear-gradient(105deg,#42efff,#14aff9);color:#031029}
+#ui .tuning .controller-focus{outline:2px solid white;outline-offset:-2px}
+.tuning section{overflow:auto;scrollbar-color:#25dafa #092034}
+#ui .tuning section button,.key-list div{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;padding:clamp(12px,2.45vh,28px) 3%;background:#183d6088;margin-bottom:4px;gap:8px}
+.tuning section b{white-space:nowrap;color:#65eeff}
+.key-list{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:14px;font-size:.9em}
+.key-list div{padding:12px 4%;background:#02122788}
+#ui .net-panel{background:linear-gradient(125deg,#06182def,#0a2743db);border:0;border-left:4px solid #48ebff;width:min(1060px,91vw);max-height:85dvh;font-size:17px;box-shadow:0 12px 90px #0006}
+#ui .net-panel h1{font-size:clamp(36px,7.5vh,78px);margin:1vh 0 3vh}
+#ui .net-panel :is(.net-head,label,small){font-size:14px}
+#ui .net-panel :is(p,button,select,input,.net-player,#net-status){font-size:16px}
+#ui .net-panel button{padding:9px 15px;min-height:44px}
+#ui .net-panel button.accent{font-size:21px}
+#ui .net-panel button:hover{filter:brightness(1.15)}
+#ui .net-panel :is(article,.net-player){background:linear-gradient(110deg,#14416a,#092339);border-left:3px solid #46eaff}
+#ui .net-panel .empty{opacity:.67;border-color:#4a6a88}
+#ui .net-panel #net-list{margin-top:16px}
+#ui .net-panel .net-actions{flex-wrap:wrap}
+#ui .net-panel .net-actions button{flex:auto}
+.slk-large #ui .tuning section,.slk-large #ui .net-panel p,.slk-large #ui .pit footer,.slk-large #ui .pit header{font-size:1.2em}
+.slk-large #ui .pit nav button{font-size:clamp(25px,5vh,54px)}
+@media(max-height:500px){
+  #ui .tuning{padding:3vh 5vw}
+  .tuning nav{margin:2vh 0}
+  #ui .tuning nav button{padding:6px}
+  #ui .net-panel{padding:12px;max-height:93dvh}
+  #ui .net-panel .net-head{padding-right:45px}
+  .pit footer{padding-top:1vh}
+  .pit section{top:49%}
+  .pit .racebrand{font-size:11vh}
+  .pit header{font-size:13px}
+  #ui .pit .profile-badge{padding:3px 9px}
+}
+@media(max-width:700px){.key-list{grid-template-columns:1fr}}
+@media(orientation:portrait){
+  .pit{background:linear-gradient(#010817df,transparent 36%,#02102cdc 58%,#020d20 88%)}
+  .team{font-size:12px;letter-spacing:0}
+  #ui .pit .profile-badge{padding:6px;font-size:14px;max-width:39vw}
+  .profile-badge b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pit section{top:auto;transform:none;left:5vw;bottom:10vh}
+  .pit .racebrand{font-size:min(12vw,7vh)}
+  #ui .pit nav button{width:90vw;padding:1.28vh 4vw;font-size:clamp(22px,3.5vh,37px);gap:5vw}
+  .pit footer{justify-content:space-between}
+  .pit footer span{display:none}
+  .pit aside{bottom:40vh}
+  .pit aside small{display:none}
+  .pit aside strong{font-size:4vh}
+  #ui .pit aside button{font-size:14px;padding:10px;margin-top:3px}
+  .debut{top:53%;width:98%;font-size:8vw;padding:8vw 13vw}
+  #ui .net-panel{width:95vw;padding:14px}
+  #ui .net-panel .net-head{font-size:12px;letter-spacing:.5px}
+  #ui .net-panel .net-actions{display:grid;grid-template-columns:1fr}
+  #ui .net-panel .net-setup{display:block}
+  #ui .net-panel .net-tabs button{font-size:17px;padding:8px}
+  #ui .tuning{padding:4vh 3vw}
+  .tuning header{font-size:13px;letter-spacing:0}
+  #ui .tuning header button{padding:8px;white-space:nowrap}
+}
+#ui .tuning nav button{font-size:clamp(16px,min(4.8vw,3.7vh),32px)}
+#ui .net-panel button.accent{flex:initial;padding:10px 14px}
+#ui .net-panel .net-tabs button,#ui .net-panel .net-actions button{flex:1}
+#ui .net-panel .net-setup section button{padding-inline:10px}
+@media(orientation:portrait){
+  #ui .net-panel .net-setup{display:grid;grid-template-columns:1fr;gap:10px}
+  #ui .net-panel .net-head{padding-right:30px}
+  #ui .net-panel .net-tabs button{font-size:16px}
+  #ui .tuning section button b{white-space:normal;text-align:right}
+  #ui .tuning nav button{font-size:clamp(15px,4.55vw,23px)}
+  .slk-large #ui .pit nav button{font-size:clamp(23px,3.8vh,38px)}
+  .slk-large #ui .pit header,.slk-large #ui .pit footer{font-size:15px}
+}
+
+.slk-calm #ui .pit *{transition:none!important;animation:none!important}

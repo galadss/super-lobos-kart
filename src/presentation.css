@@ -1,0 +1,51 @@
+body[data-view=home] canvas{opacity:1}
+body[data-view=opening] .fullscreen-toggle{display:none}
+#ui :is(.opening,.pit,.tuning){--ice:#45eaff;--type:'Barlow Condensed',sans-serif;position:absolute;inset:0;pointer-events:auto;color:#f4fbff;font:900 16px Nunito,sans-serif}
+#ui :is(.opening,.pit,.tuning) button{margin:0;inset:auto;position:static;width:auto;height:auto;min-width:0;min-height:0;clip-path:none;background:none;border:0;box-shadow:none;padding:0;color:inherit;transform:none;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit}
+#ui :is(.opening,.pit,.tuning) button:is(:hover,:focus-visible,.controller-focus){color:var(--ice)}
+.opening{background:linear-gradient(black 0 5%,transparent 5% 95%,black 95%);overflow:hidden}
+.opening .studio,.final-title{display:grid;position:absolute;inset:0;background:black;place-content:center;justify-items:center}
+.studio{font-size:clamp(24px,5vw,72px);letter-spacing:-.055em}
+.studio>*{animation:stamp 5s both}
+.studio svg{width:5em;filter:drop-shadow(0 0 32px #00baff55)}
+.studio span{color:#32dfff}
+.studio small{font:700 .34em var(--type);letter-spacing:.68em;margin:.7em 0 0 .68em;color:#b7d7ec}
+@keyframes stamp{0%,6%,99%,100%{opacity:0;transform:scale(.85)}15%{opacity:.5;transform:scale(1.35) skew(-9deg)}21%,84%{opacity:1;transform:scale(1)}90%{opacity:1;transform:scale(1.04)}}
+#ui .opening button{position:absolute;right:3vw;bottom:4vh;background:#021022cf;border:1px solid #628296;padding:10px 20px;border-radius:30px;font-size:15px}
+#ui .opening .listen{left:3vw;right:auto}
+.debut{display:none;position:absolute;top:34%;right:-2%;isolation:isolate;width:54%;padding:4vw 7vw;transform:rotate(-5deg);font:italic 900 4.6vw/.94 var(--type);text-transform:uppercase}
+.debut:before,.debut:after{content:'';position:absolute;inset:0;background:#050a12;z-index:-1;clip-path:polygon(0 12%,18% 11%,9% 8%,42% 4%,39% 2%,100% 0,100% 91%,49% 95%,52% 92%,10% 100%,17% 94%,0 90%,6% 80%,2% 66%,5% 54%,0 49%,7% 41%,3% 32%,12% 25%)}
+.debut:before{transform:rotate(-4deg) scale(1.1);background:var(--ink);z-index:-2}
+.debut small{display:block;letter-spacing:.1em;color:#cee7ff;font:900 max(13px,1.2vw) Nunito}
+.debut b{display:block;font-size:2.5em;line-height:.95;letter-spacing:-.03em;text-shadow:.04em .04em var(--ink)}
+.debut em{color:var(--ink);display:block;margin-top:.18em}
+.debut.on{display:block;animation:slam .24s ease-out}
+@keyframes slam{from{transform:translateX(65%) scale(1.4);opacity:.2}}
+.final-title{display:none;background:radial-gradient(ellipse,#10385ddd,#010714fc)}
+.final-title.on{display:grid;animation:strike .46s both}
+@keyframes strike{from{transform:scale(1.9);filter:brightness(4)}}
+.racebrand{font:italic 900 min(14vh,11vw)/.78 var(--type);letter-spacing:-.035em;width:2.65em;filter:drop-shadow(.035em .035em 0 #06152c) drop-shadow(0 .045em 0 #0c5080);transform:rotate(-5deg);margin-bottom:.25em}
+.racebrand span,.racebrand em{display:flex;align-items:center;color:var(--ice);font-size:.5em;letter-spacing:.015em}
+.racebrand span:after,.racebrand em:before{content:'';flex:1;height:.36em;margin:0 .14em;background:repeating-linear-gradient(#36e1ff 0 21%,transparent 21% 37%);transform:skew(-30deg)}
+.racebrand span{margin-left:.42em}
+.racebrand strong{display:block;font-size:1.13em}
+.racebrand em{font-size:.64em;margin-right:.06em}
+.final-title .racebrand{font-size:min(24vh,23vw)}
+.pit{background:linear-gradient(90deg,#020916f5,#03132bda 27%,transparent 60%),linear-gradient(#010917ac,transparent 22% 64%,#000b1add 94%);padding:3vh 5vw}
+.pit header,.pit footer,.tuning header{display:flex;align-items:center;gap:3vw;font-size:clamp(14px,1.18vw,20px);text-transform:uppercase}
+.pit header{justify-content:space-between;padding-right:52px}
+.team,.tuning header{color:var(--ice);letter-spacing:.13em}
+#ui .pit .profile-badge{display:flex;align-items:center;background:#001426b0;border:1px solid #8edfff66;padding:7px 14px;border-radius:24px;font-size:inherit;text-transform:none}
+.pit section{position:absolute;top:47%;transform:translateY(-50%)}
+.pit nav{display:grid;gap:.7vh}
+#ui .pit nav button{display:flex;align-items:center;gap:1.6vw;width:clamp(240px,32vw,540px);text-transform:uppercase;font:italic 900 clamp(21px,min(4.4vh,3vw),52px)/1 var(--type);padding:1.32vh 2vw;background:linear-gradient(90deg,#112844ec,#0e264900);border-left:3px solid #6091b2;clip-path:polygon(0 0,100% 0,96% 100%,0 100%)}
+#ui .pit nav button:is(:focus-visible,.controller-focus,:hover){background:linear-gradient(110deg,#44f5ff,#13aff6);color:#00112b;border-color:white}
+.pit nav i{margin-left:auto}
+.pit nav small{font:900 .56em Nunito;opacity:.78}
+.pit aside{position:absolute;right:5vw;bottom:12%;text-align:right;text-shadow:0 2px 6px #001123;text-transform:uppercase}
+.pit aside small{letter-spacing:.2em}
+.pit aside strong{display:block;font:italic 900 clamp(32px,7vh,95px)/1 var(--type)}
+#ui .pit aside button{margin-top:10px;color:var(--ice);background:#00152cdb;padding:10px 18px;border-bottom:2px solid}
+#ui .pit aside button:is(:hover,.controller-focus){color:white}
+.pit footer{position:absolute;bottom:2.6vh;left:5vw;right:5vw;border-top:1px solid #bedfff55;padding-top:1.7vh}
+.pit footer span{margin-left:auto;color:#c3daec}

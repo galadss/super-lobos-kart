@@ -58,9 +58,10 @@ import {createProgress,feat,guide,trophies} from './achievements.js';
 import './achievements.css';
 import {mountHUD,paintItem} from './race-hud.js';
 import './race-hud.css';
+import {presentation,restore} from './front.js';
 const progress=createProgress({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)});
 const mixer=createAudio();
-const S={gpIndex:0,circuitIndex:0,championship:false,round:0,cupScores:[],view:'home',selected:4,racers:[],crates:[],hazards:[],ramps:[],obstacles:[],secret:null,particles:null,paused:false,countdown:3,time:0,nitro:26,score:0,message:'',messageTime:0,lookBack:false,settings:{shake:false,snow:true},padFamily:'keyboard',padName:'',padIndex:-1,oldButtons:[],focus:0,repeat:0,optionReturn:'home'};
+const S={gpIndex:0,circuitIndex:0,championship:false,round:0,cupScores:[],view:'home',selected:4,racers:[],crates:[],hazards:[],ramps:[],obstacles:[],secret:null,particles:null,paused:false,countdown:3,time:0,nitro:26,score:0,message:'',messageTime:0,lookBack:false,settings:restore(),padFamily:'keyboard',padName:'',padIndex:-1,oldButtons:[],focus:0,repeat:0,optionReturn:'home'};
 const remotes=new Map();
 let choice=null,timeline,sequence=0,recentInputs=[],netClock=0, pendingItems=0, spectator=false;
 const lobby=createLobby({ui,drivers,unlocked:progress.unlocked,onBack:renderHome,
@@ -364,6 +365,10 @@ function updateEjection(r,dt){
 const keys=Object.create(null);
 const tapped=new Set();
 window.addEventListener('keydown',e=>{
+  if(S.view==='opening'){
+    if(['Enter','Space','Escape'].includes(e.code)){e.preventDefault();if(!e.repeat)renderHome()}
+    return;
+  }
   if(document.querySelector('.slk-editor[open]'))return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(S.view==='garage'){
@@ -423,6 +428,7 @@ function readPad(dt){
     if(S.padFamily!=='keyboard'){S.padFamily='keyboard';S.padName='';S.oldButtons=[];refreshController()}
   }
   const x=pad?.axes?.[0]||0,y=pad?.axes?.[1]||0;
+  if(S.view==='opening'){if(just.has(0)||just.has(9))renderHome();return {pad,just,x}}
   if(S.view!=='race'&&pad){
     S.repeat=Math.max(0,S.repeat-dt);
     const dx=Number(pad.buttons[15]?.pressed||0)-Number(pad.buttons[14]?.pressed||0);
@@ -443,8 +449,9 @@ function readPad(dt){
       return {pad,just,x};
     }
     if(!S.paused){
-      if(just.has(10))useItem(0,undefined,!!down[3]);
-      if(just.has(11))useItem(1,undefined,!!down[3]);
+      const rear=!!S.oldButtons[3];
+      if(just.has(10))useItem(0,undefined,rear);
+      if(just.has(11))useItem(1,undefined,rear);
     }
   }
   return{pad,just,x};
@@ -472,19 +479,14 @@ function refreshController(){
  const f=S.padName?families[S.padFamily]:null;
  if(S.view==='options'){
   const rows=controlRows();
-  document.querySelectorAll('.setting-row span').forEach((e,i)=>e.textContent=rows[i][1]);
- }
- if(S.view==='home'){
-  const footer=document.querySelector('.footer-controls');
-  if(footer){
-   const items=f?[[f.rt,'ACELERAR'],[f.lt,'FREAR'],[f.rb,'NITRO'],[f.north,'OLHAR'],[f.south,'PULO / VOO'],[f.lb,'DRIFT']]:[['W','ACELERAR'],['S','FREAR'],['SHIFT','NITRO'],['C','OLHAR'],['ESPAÇO','PULO / VOO'],['X','DRIFT']];
-   footer.innerHTML=items.map(([key,label])=>'<span><b>'+key+'</b> '+label+'</span>').join('');
-  }
+  document.querySelectorAll('.key-list b').forEach((e,i)=>e.textContent=rows[i][1]);
  }
 }
 function setView(v){
+  if(S.view==='home'&&v!=='home')front.reset();
+  if(S.settings.graphics!=='Auto')S.economy=S.settings.graphics==='Desempenho';
   const playing=v==='race';
-  const ratio=playing?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,v==='garage'?1.25:.78);
+  const ratio=playing||v==='home'||v==='opening'?Math.min(devicePixelRatio,S.economy?.85:1.25):Math.min(devicePixelRatio,v==='garage'?1.25:.78);
   if(S.view!==v){resolution=ratio;renderer.setPixelRatio(ratio);frameSamples=elapsed=0}
   moonLight.castShadow=playing&&!S.economy;
   if(!playing)for(const update of details)update(null,camera);
@@ -499,6 +501,7 @@ function bind(){
   focusStyle()
 }
 function act(a){
+  if(a==='replay')return front.playIntro();
   if(choice&&a==='return-course')return goOnline();
   if(S.online&&S.view==='results'&&a==='next-round')return lobby.next(S.stages);
   if(a==='online'){goOnline();return}
@@ -541,53 +544,7 @@ function renderInfo(a){
  ui.innerHTML=a==='achievements'?progress.markup():guide;
  bind();refreshController();
 }
-function renderHome(){
- S.focus=0;
- setView('home');
- ui.innerHTML=`<div class="home-screen">
-   <div class="home-background" aria-hidden="true"></div>
-   <header class="home-header">
-     <button type="button" class="profile-badge" title="Editar nome" aria-label="Editar nome do jogador">
-       <div class="profile-avatar"><img src="/images/lobos-brancos-poster.png" alt=""></div>
-       <div class="profile-details"><b></b><span>✎ EDITAR NOME</span></div>
-     </button>
-     <div class="home-actions">
-       <button class="home-icon" data-action="notify" aria-label="Notificações" title="Notificações">♧</button>
-       <span class="action-divider"></span>
-       <button class="home-icon" data-action="options" aria-label="Opções" title="Opções">⚙</button>
-       <span class="action-divider"></span>
-       <button class="home-icon" data-action="power" aria-label="Sobre o jogo" title="Sobre o jogo">⏻</button>
-     </div>
-   </header>
-   <main class="home-layout">
-     <section class="home-main">
-       <div class="home-wordmark"><span class="wordmark-wolf"><img src="/images/lobos-brancos-poster.png" alt=""></span><div><b>SUPER</b><strong>LOBOS KART</strong><small class="game-name">LOBOS BRANCOS</small></div></div>
-       <div class="home-welcome"><span>BEM-VINDO AO CLUBE</span><b>A PISTA É SUA.</b></div>
-       <nav class="home-menu" aria-label="Menu principal">
-         <button class="menu-option primary-option" data-action="solo"><span class="menu-icon">◉</span><span class="menu-copy"><b>SINGLEPLAYER</b><small>Uma jornada. O pódio é seu.</small></span><span class="menu-arrow">›</span></button>
-         <button class="menu-option" data-action="online"><span class="menu-icon">♟</span><span class="menu-copy"><b>MULTIPLAYER</b><small>Chame sua matilha.</small></span><span class="menu-arrow">›</span></button>
-         <button class="menu-option" data-action="achievements"><span class="menu-icon">🏆</span><span class="menu-copy"><b>CONQUISTAS</b><small>Seu mural de troféus.</small></span><span class="menu-arrow">›</span></button>
-         <button class="menu-option" data-action="options"><span class="menu-icon">⚙</span><span class="menu-copy"><b>OPÇÕES</b><small>Controles e experiência.</small></span><span class="menu-arrow">›</span></button>
-       </nav>
-     </section>
-     <aside class="pack-card">
-       <img src="/images/wolf-pack.webp" alt="A matilha Lobos Brancos reunida">
-       <div><b>FAÇA PARTE DA NOSSA MATILHA!</b><p>Jogue, evolua, conquiste e compartilhe essa jornada com a gente!</p><button data-action="guide">SAIBA MAIS <span>›</span></button></div>
-     </aside>
-   </main>
-   <footer class="home-footer">
-     <button class="quick-launch" data-action="quick"><span class="play-triangle">▶</span><span><b>TESTE RÁPIDO</b><small>Entre no jogo agora!</small></span></button>
-     <div class="footer-controls"><span><b>W</b> ACELERAR</span><span><b>S</b> FREAR</span><span><b>SHIFT</b> NITRO</span><span><b>C</b> OLHAR</span><span><b>ESPAÇO</b> PULO / VOO</span><span><b>X</b> DRIFT</span></div>
-     <div class="browser-ready"><i>╱╱</i> FEITO PARA JOGAR DIRETO NO NAVEGADOR <i>╱</i></div>
-     <div class="controller-status">⌨ TECLADO</div>
-   </footer>
- </div>`;
- bindProfile(ui);
- ui.querySelector('[data-action="notify"]').onclick=()=>toast(progress.notification());
- ui.querySelector('[data-action="power"]').onclick=()=>renderInfo('guide');
- bind();
- refreshController();
-}
+function renderHome(){front.home()}
 function renderGrandPrix(){setView('course');S.focus=0;ui.innerHTML=grandPrixMarkup(S.championship);bind();refreshController()}
 function renderCourse(){setView('course');S.focus=0;ui.innerHTML=courseMarkup(S.gpIndex);bind();refreshController()}
 function renderCharacters(){
@@ -605,7 +562,7 @@ function renderCharacters(){
   }
   bind();refreshController();
 }
-function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração no impacto</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Partículas e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><button class="setting-toggle" data-action="voice"><span>Narradora</span><b>'+mixer.volume.voice*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
+function renderOptions(){front.options()}
 let minimap;
 function renderRaceHUD(){
   setView('race');
@@ -665,13 +622,14 @@ function renderResults(){
 function formatTime(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0')}
 function focusTargets(){
   if(S.view==='achievements'||S.view==='guide')return [...ui.querySelectorAll('.back-link')];
-  return [...ui.querySelectorAll('.menu-option:not(.locked-option),.quick-launch,.edition-tab,.driver-card,.primary-cta,.gp-card,.circuit-card,.setting-toggle,.pause-action')];
+  return [...ui.querySelectorAll('.pit-link,.menu-option:not(.locked-option),.quick-launch,.edition-tab,.driver-card,.primary-cta,.gp-card,.circuit-card,.setting-toggle,.pause-action')];
 }
 function moveFocus(n){
   const a=focusTargets();
   if(!a.length)return;
   S.focus=(S.focus+n+a.length)%a.length;
   focusStyle();
+  if(S.view==='options')a[S.focus]?.scrollIntoView({block:'nearest'});
 }
 function focusStyle(){
   const a=focusTargets();
@@ -1264,10 +1222,11 @@ function updateRace(dt,pad){
     drift:!!touch.KeyX||!!keys.KeyX||!!b[4]?.pressed,
     jump:!!touch.Space||!!keys.Space||tapped.has('Space')||!!b[0]?.pressed,
     trick:!!touch.KeyF||!!keys.KeyF||tapped.has('KeyF')||!!b[2]?.pressed,
-    steer:clamp(Math.abs(pad.x)>.16 ? -Math.sign(pad.x)*(Math.abs(pad.x)-.16)/.84 :
+    steer:clamp(Math.abs(pad.x)*100>S.settings.deadzone ? -Math.sign(pad.x)*(Math.abs(pad.x)*100-S.settings.deadzone)/(100-S.settings.deadzone) :
       (touch.steer||0)+Number(!!(keys.KeyA||keys.ArrowLeft||b[14]?.pressed))-
       Number(!!(keys.KeyD||keys.ArrowRight||b[15]?.pressed)), -1,1)
   };
+  input.steer=clamp(input.steer*S.settings.sensitivity/100,-1,1);
   // Fast taps may release and re-press between frames. Forward the edge,
   // separately from held state, once per frame even with physics substeps.
   input.pressed=(tapped.has('Space')||pad.just?.has(0)?1:0)|(tapped.has('KeyF')||pad.just?.has(2)?2:0);
@@ -1470,12 +1429,13 @@ makeSnow();
 // inside updateRace limit collision travel even when a frame takes 120 ms.
 let resolution=Math.min(devicePixelRatio,1.75),frameSamples=0,elapsed=0;
 function adaptResolution(dt){
+  if(S.view==='race'&&S.settings.graphics==='Qualidade')return;
   if(dt<=0 || dt>.45 || S.paused || ['home','lobby'].includes(S.view))return;
   frameSamples++;
   elapsed+=dt;
   if(elapsed<1.3 || frameSamples<9)return;
   const fps=frameSamples/elapsed;
-  const ceiling=Math.min(devicePixelRatio,S.view==='race'?1.75:S.view==='garage'?1.25:1);
+  const ceiling=Math.min(devicePixelRatio,S.view==='race'?(S.settings.graphics==='Desempenho'?.85:1.75):S.view==='garage'?1.25:1);
   // Keep the quality decision stable between races to avoid repeatedly
   // compiling shadow variants on devices that cannot afford them.
   if(S.view==='race'&&fps<29&&!S.economy){
@@ -1513,7 +1473,9 @@ function frame(now){
     if(pad.just.has(0))options[S.focus]?.click();
     if(pad.just.has(1))act('resume');
   }
+  if(S.view==='opening'){front.tick(elapsed,dt);return}
   mixer.step(S,currentTrack);
+  if(S.view==='home'){front.tick(elapsed,dt);return}
   if(S.view==='garage'){garage.draw(dt);return}
   if(S.view==='home'||S.view==='lobby')return;
   if(document.hidden)return;
@@ -1522,6 +1484,7 @@ function frame(now){
   updateWorld(dt,now/1000);
   renderer.render(scene,camera);
 }
+document.addEventListener('visibilitychange',()=>{S.last=performance.now()});
 window.addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
@@ -1556,4 +1519,6 @@ if(import.meta.env.DEV){
     S.last=performance.now();
   };
 }
-renderHome();requestAnimationFrame(frame);
+const front=presentation({S,ui,details,camera,scene,renderer,sky,fill,moonLight,skyMaterial,drivers,kartGroups,createRacer,placeRacer,setCircuit,world:()=>trackWorld,track:()=>currentTrack,powerFX,faceCamera,rollTyres,animateCrate,mixer,setView,bindProfile,bind,refreshController,controlRows,act,focusStyle});
+if(S.settings.autoIntro)front.playIntro();else renderHome();
+requestAnimationFrame(frame);
