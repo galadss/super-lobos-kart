@@ -4,6 +4,22 @@ import {LANE_LIMIT} from './road.js';
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const approach=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
 
+// HUD units are 20 km/h. This ceiling also applies to stacked power-ups.
+export const SPEED_CAP=15;
+const finite=(x,limit)=>Number.isFinite(x)?clamp(x,-limit,limit):0;
+export function limitMotion(r){
+  r.speed=Math.max(0,finite(r.speed,SPEED_CAP));
+  r.pushSpeed=finite(r.pushSpeed,38);
+  r.verticalVelocity=finite(r.verticalVelocity,150);
+  if(r.surfaceV!=null)r.surfaceV=finite(r.surfaceV,100);
+  if(r.free&&!(Math.abs(r.free.x)<1e5&&Math.abs(r.free.y)<1e5&&Math.abs(r.free.z)<1e5)){
+    r.free=null;r.grounded=true;r.flying=false;r.jumpY=r.verticalVelocity=r.speed=0;
+  }
+  if(!(Math.abs(r.distance)<1e5))r.distance=Math.abs(r.previousDistance)<1e5?r.previousDistance:0;
+  if(!(Math.abs(r.lane)<1e3))r.lane=0;
+  if(!Number.isFinite(r.travel)&&r.travel!=null)r.travel=r.bearing=null;
+}
+
 // Keep the tachometer and engine sound in step for every motor/driver kit.
 export function gearFor(r){
   const ratio=r.speed/r.max;
@@ -30,6 +46,7 @@ export function applyEngine(r,dt,throttle,brake,nitro,pace=1) {
     const penalty=(r.hitTimer>0?1.1:0)+(stunned?1.4:0);
     r.speed=clamp(r.speed+((stunned?0:power)-drag-penalty)*dt,0,limit);
   }
+  limitMotion(r);
 }
 
 // AI chooses a line in track coordinates. Humans steer in world coordinates.
@@ -135,6 +152,9 @@ export function chargeDrift(r,dt){
 // A road coordinate is only valid while tyres have a supporting surface.
 // In the air, XYZ is authoritative and progress is reacquired on touchdown.
 export function advanceHuman(r,track,pointAt,dt,scale,world){
+  limitMotion(r);
+  if(!(dt>0&&dt<=.25))return 0;
+  if(r.travel==null)r.travel=r.bearing=pointAt(r).yaw;
   const here=pointAt(r),step=r.speed*dt*scale;
   const sideSpeed=r.pushSpeed;
   r.pushSpeed*=Math.exp(-(r.knockTime>0?1.85:6.5)*dt);
@@ -153,7 +173,7 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
   const airborne=!r.grounded&&r.grounded!==undefined;
   if(airborne){
     if(!r.free){
-      r.verticalVelocity+=(r.surfaceV||0);
+      r.verticalVelocity=finite(r.verticalVelocity+(r.surfaceV||0),150);
       if(here.loop){
         const along=r.speed*scale;
         r.verticalVelocity=along*Math.sin(here.pitch)+r.verticalVelocity*Math.cos(here.pitch);
@@ -185,7 +205,8 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
       const into=Math.min(0,dx*hit.x+dz*hit.z);
       next.x+=hit.x*(.04-into);
       next.z+=hit.z*(.04-into);
-      r.speed=Math.max(0,r.speed+into*.33);
+      // Subtract the inward component. A falling kart cannot turn a wall into a booster.
+    r.speed=clamp(r.speed-into*.33);
       r.pushSpeed=0;
       r.scrape=.18;
       surface=world.surface(next.x,next.z,next.y);
@@ -210,7 +231,9 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
     for(const k of ['x','y','z'])next[k]=origin[k]+(next[k]-origin[k])*t+n[k]*.003;
     const into=Math.min(0,(dx*n.x+dz*n.z)/dt+r.verticalVelocity*n.y);
     r.verticalVelocity-=1.12*into*n.y;
-    r.speed=Math.max(0,r.speed+into*(Math.sin(r.travel)*n.x+Math.cos(r.travel)*n.z)/scale);
+    // Remove the inward component without converting a fall into thrust.
+    r.speed=clamp(r.speed-into*(Math.sin(r.travel)*n.x+Math.cos(r.travel)*n.z)/scale,0,r.speed);
+    limitMotion(r);
     r.pushSpeed=0;r.scrape=.12;
     if(n.y<-.25)r.flying=false;
     r.free=next;r.grounded=false;r.jumpY=.01;
@@ -227,13 +250,13 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
     r.lane=surface.lane;r.shortcut=surface.shortcut;
     r.free=null;
     const road=pointAt(r);
-    r.surfaceV=hit?null:slope;
+    r.surfaceV=hit?null:finite(slope,100);
     if(airborne){
       const along=r.travel-road.yaw;
       const grade=road.grade||0,bank=road.bank||0;
       const n=crossing?.normal;
       const rise=n&&n.y>.18?-(dx*n.x+dz*n.z)/(dt*n.y):r.speed*scale*(grade*Math.cos(along)+bank*Math.sin(along));
-      r.surfaceV=rise;
+      r.surfaceV=finite(rise,100);
       touchDown(r,road.loop?0:(rise-r.verticalVelocity)/Math.hypot(1,grade,bank));
     }else r.grounded=true;
     r.heading=angleDelta(r.bearing,road.yaw);

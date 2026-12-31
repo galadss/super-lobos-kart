@@ -40,7 +40,7 @@ fullscreenButton.addEventListener('click',async()=>{try{if(document.fullscreenEl
 const clamp=THREE.MathUtils.clamp,mix=THREE.MathUtils.lerp;
 import {drivers,driverSelection} from './drivers.js';
 import {createPowerFX} from './power-fx.js';
-import {angleDelta,applyEngine,driveAI,manualSteer,advanceHuman,updateDrift,chargeDrift,gearFor} from './handling.js';
+import {limitMotion,angleDelta,applyEngine,driveAI,manualSteer,advanceHuman,updateDrift,chargeDrift,gearFor} from './handling.js';
 import './driver-stats.css';
 import {playerName,bindProfile,mountControls,touch,resetTouch} from './player-ui.js';
 import './mobile.css';
@@ -1108,6 +1108,7 @@ function stepRace(p,input,dt){
   S.bump=Math.max(0,S.bump-dt);
   let boosting=false;
   for(const r of S.racers){
+    limitMotion(r);
     r.previousDistance=r.distance;
     if(r.finished)continue;
     r.gateFrom=null;
@@ -1161,6 +1162,7 @@ function stepRace(p,input,dt){
   for(const r of S.racers){
     if(r.finished || r.ejected)continue;
     updateTrackInteractions(r,dt);
+    limitMotion(r);
     if(!r.gateFrom)continue;
     const ring=r.ring||0,air=trackWorld.gates[r.nextGate].air;
     const end=r.free||racerPoint(r);
@@ -1500,7 +1502,7 @@ function frame(now){
     setText('#return-time',Math.ceil(S.resultsDelay)+' s →');
     if(!S.resultsDelay)act(S.championship&&S.round<3?'next-round':'results-course');
   }
-  if(S.view==='race'&&!S.paused)updateRace(dt,pad);
+  if(S.view==='race'&&!S.paused&&dt>0)updateRace(dt,pad);
   if(S.view==='race'&&S.paused&&pad.pad){
     const options=[...ui.querySelectorAll('#pause-overlay [data-action]')];
     const n=pad.just.has(13)||pad.just.has(15)?1:pad.just.has(12)||pad.just.has(14)?-1:0;

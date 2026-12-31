@@ -127,6 +127,10 @@ export function roadSweep(track,fork,geometry,shell=[]){
     return result;
   }
   return (from,to,body=true)=>{
+    // Reject broken sweeps before either grid walk. At very large coordinates
+    // x++ can equal x, and a corrupted endpoint could span billions of cells.
+    if(!(Math.abs(from.x)<1e5&&Math.abs(from.z)<1e5&&Math.abs(from.y)<1e5&&
+         Math.abs(to.x-from.x)<256&&Math.abs(to.z-from.z)<256&&Math.abs(to.y-from.y)<1e5))return null;
     ray.origin.set(from.x,from.y+.025,from.z);
     ray.direction.set(to.x-from.x,to.y-from.y,to.z-from.z);
     const length=ray.direction.length();

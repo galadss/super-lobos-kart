@@ -134,8 +134,8 @@ for(const d of [.12,.34,.54,.75,.81]){
   // Both endpoints are outside the ribbon, but the segment crosses it.
   const left=track.sample(phase,14),right=track.sample(phase,-14);
   const r={...make(),distance:phase,lane:0,grounded:false,free:{...left,y:p.y+14},
-    speed:28,verticalVelocity:-280,jumpY:14,travel:p.yaw-Math.PI/2,bearing:p.yaw-Math.PI/2};
-  assert.equal(advanceHuman(r,track,road,.1,10,{...world,collision:()=>null}),0);
+    speed:14,verticalVelocity:-140,jumpY:14,travel:p.yaw-Math.PI/2,bearing:p.yaw-Math.PI/2};
+  assert.equal(advanceHuman(r,track,road,.2,10,{...world,collision:()=>null}),0);
   assert(r.grounded&&!r.free&&Math.abs(r.lane)<.5);
 }
 for(const kind of [1,-1]){
