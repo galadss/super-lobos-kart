@@ -1,11 +1,13 @@
+import {district} from './districts.js';
 import './cinematic.css';
 export const previewSeconds=6;
 export function mountPreview(ui,S,track){
   if(S.countdown<=3)return;
+  const local=district(track.index);
   ui.insertAdjacentHTML('afterbegin',`<section class="track-preview">
     <header>SUPER LOBOS KART　 /　 CIRCUITO ${String(S.circuitIndex+1).padStart(2,'0')}</header>
     <div><small>${S.championship?'GRAND PRIX　 •　 ETAPA '+(S.round+1)+'/4':'CORRIDA'}　 •　 3 VOLTAS${track.crossings.length?'　 •　 VOO OBRIGATÓRIO':''}</small>
-    <strong>${track.name}</strong></div>
+    <strong>${track.name}</strong><small style="color:#ffd775">${local.title} • Aros dourados favorecem ${local.items.join(" e ")}</small></div>
     ${S.online?'':'<button type="button">Pular prévia　»</button>'}<i></i></section>`);
   const skip=ui.querySelector('.track-preview button');
   if(skip)skip.onclick=()=>{if(!S.paused)S.countdown=3};

@@ -5,14 +5,17 @@ import {tileSurface} from './visibility.js';
 
 // Approximate lamp pools in track coordinates. There is only one dynamic
 // light on the kart and one shadow casting light regardless of track length.
-export function asphalt(base,track){
+export function asphalt(base,track,colors,clock){
   const m=base.clone();
   m.userData.transient=true;
   m.onBeforeCompile=program=>{
+    program.uniforms.stripeA={value:new T.Color(colors[0])};
+    program.uniforms.stripeB={value:new T.Color(colors[1])};
+    program.uniforms.roadTime=clock;
     program.uniforms.raceNight={value:track.light.dark?1:track.light.dusk?.43:0};
     program.vertexShader='attribute vec3 laneUV; varying vec3 vRoad;\n'+program.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nvRoad=laneUV;');
-    program.fragmentShader='varying vec3 vRoad; uniform float raceNight;\n'+program.fragmentShader.replace(
+    program.fragmentShader='varying vec3 vRoad; uniform vec3 stripeA,stripeB; uniform float raceNight,roadTime;\n'+program.fragmentShader.replace(
       '#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
       vec2 grid=floor(vRoad.xy*19.);
@@ -27,7 +30,11 @@ export function asphalt(base,track){
       diffuseColor.rgb*=1.+grain*.24*(1.-smoothstep(6.,26.,vViewPosition.z));
       totalEmissiveRadiance+=vec3(.21,.20,.145)*fall*raceNight*(1.-shade);
       float rim=exp(-1.3*abs(dx-8.1));
-      totalEmissiveRadiance+=vec3(.024,.28,.43)*rim*max(raceNight,shade);
+      float wave=sin(vRoad.y*.23-roadTime*2.);
+      vec3 tint=mix(stripeA,stripeB,.5+.5*wave);
+      totalEmissiveRadiance+=tint*rim*(.14+.26*max(raceNight,shade));
+      float dash=step(.72,fract((vRoad.y-abs(dx-7.66)*3.-roadTime*5.)*.15));
+      totalEmissiveRadiance+=tint*dash*.85*(1.-smoothstep(.14,.19,abs(dx-7.66)));
       `).replace(
       '#include <opaque_fragment>',`
       outgoingLight=mix(outgoingLight,outgoingLight*.23+vec3(.043,.093,.147)*(.5+tubes),shade);

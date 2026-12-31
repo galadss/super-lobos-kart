@@ -1,3 +1,4 @@
+import {hazardLane} from './districts.js';
 import {targetGate,chargeApproach,flyAI,airCue,approachGap,laneDistance,resetAirRun} from './air-crossing.js';
 import {activate,nearest,rare,timers,traps,trapHit,tickPowers} from './powers.js';
 import {createChaseCamera} from './chase-camera.js';
@@ -604,7 +605,7 @@ function renderCharacters(){
   }
   bind();refreshController();
 }
-function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração no impacto</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><button class="setting-toggle" data-action="voice"><span>Narradora</span><b>'+mixer.volume.voice*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
+function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração no impacto</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Partículas e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><button class="setting-toggle" data-action="voice"><span>Narradora</span><b>'+mixer.volume.voice*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
 let minimap;
 function renderRaceHUD(){
   setView('race');
@@ -870,11 +871,11 @@ function toast(text){
   note.setAttribute('role','status');note.className='club-notice';note.textContent=text;
   ui.appendChild(note);setTimeout(()=>note.remove(),2100);
 }
-function awardItem(r,item){
+function awardItem(r,item,crate){
   if(r.index===S.selected)itemsHUD();
   powerFX.burst(r.group.position,'turbo',r);
   if(!item){r.feats|=feat.cargo;tell(r,'CAIXA NA TRASEIRA   •   '+r.reserve+' EM RESERVA',1.05);return}
-  if(!(r.noticeEnd>S.time))tell(r,item.toUpperCase()+' COLETADO',.78);
+  if(!(r.noticeEnd>S.time))tell(r,(crate?.district?crate.district.title.toUpperCase()+' • ':'')+item.toUpperCase()+' COLETADO',crate?.district?1.55:.78);
   if(r.ai)r.nextUse=Math.max(r.nextUse,S.time+.9);
 }
 function crossedPhase(previous,current,phase){
@@ -928,8 +929,10 @@ function updateTrackInteractions(p,dt){
   }
   if(p.shield>0 || p.trackHitCooldown>0) return;
   for(const o of S.obstacles){
-    if(!crossed(o.phase) || Math.abs(p.lane-o.lane)>=o.width+KART_WIDTH/2 || p.jumpY>=o.height*.8) continue;
-    const side=p.lane<=o.lane?-1:1;
+    if(!crossed(o.phase)||p.jumpY>=o.height*.8)continue;
+    const lane=hazardLane(o,S.time);
+    if(Math.abs(p.lane-lane)>=o.width+KART_WIDTH/2)continue;
+    const side=p.lane<=lane?-1:1;
     p.trackHitCooldown=.82;
     if(o.effect==='hit' && p.speed>6.2)p.knockTime=.36;
     p.speed *= o.effect==='slow' ? .75 : .56;
@@ -1427,16 +1430,26 @@ function updateWorld(dt,time){
     for(const racer of S.racers)racer.trickTimer=Math.max(0,racer.trickTimer-dt);
   }
   for(const c of S.crates)animateCrate(c,S.view==='race'?S.time:S.pan);
-  if(S.settings.snow&&S.particles&&currentTrack.theme==='ice'){
+  if(S.settings.snow&&S.particles){
+    const region=currentTrack.gpIndex;
+    const rises=[1,2,5].includes(region);
+    const wind=[.22,.72,.4,6.2,1.1,.6,2.8,4.5][region];
+    const step=S.paused?0:dt;
+    const fx=S.particles.material;
+    fx.color.set(region===0?'#e1faff':trackWorld.district.colors[region===2?0:1]);
+    fx.size=region===3?.065:region===2?.14:.11;
+    fx.opacity=region===6?.38:.68;
+    S.particles.geometry.setDrawRange(0,region===0?750:region===2?530:340);
     const a=S.particles.geometry.attributes.position.array,px=camera.position.x,py=camera.position.y,pz=camera.position.z;
-    for(let i=0;i<a.length;i+=3){a[i]+=.22*dt;a[i+1]-=2.5*dt;
+    for(let i=0;i<a.length;i+=3){a[i]+=wind*step;a[i+1]+=(rises?2.5:-2.5)*step;
+      if(a[i+1]>py+36||a[i+1]<py-22)a[i+1]=py+(Math.random()-.4)*50;
       if(a[i]<px-55||a[i]>px+55)a[i]=px+(Math.random()-.5)*110;
       if(a[i+2]<pz-55||a[i+2]>pz+55)a[i+2]=pz+(Math.random()-.5)*110;
       if(a[i+1]<py-20)a[i+1]=py+30+Math.random()*20;
     }
     S.particles.geometry.attributes.position.needsUpdate=true;
   }
-  if(S.particles)S.particles.visible=S.settings.snow&&currentTrack.theme==='ice';
+  if(S.particles)S.particles.visible=S.settings.snow;
   const p=S.view==='race'?S.racers[S.selected]:null;
   if(p){
     const inverted=Math.max(0,-camera.up.y);
@@ -1448,7 +1461,7 @@ function updateWorld(dt,time){
     moonLight.intensity=mix(moonLight.intensity,tunnel?.22:currentTrack.light.strength,1-Math.exp(-dt*10));
   }
 }
-function makeSnow(){const a=new Float32Array(750*3);for(let i=0;i<750;i++){a[i*3]=Math.random()*110-55;a[i*3+1]=1+Math.random()*47;a[i*3+2]=Math.random()*110-55}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));S.particles=new THREE.Points(g,new THREE.PointsMaterial({color:'#b9eaff',size:.11,transparent:true,opacity:.62}));scene.add(S.particles)}
+function makeSnow(){const a=new Float32Array(750*3);for(let i=0;i<750;i++){a[i*3]=Math.random()*110-55;a[i*3+1]=1+Math.random()*47;a[i*3+2]=Math.random()*110-55}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));S.particles=new THREE.Points(g,new THREE.PointsMaterial({color:'#b9eaff',size:.11,transparent:true,opacity:.62}));S.particles.frustumCulled=false;scene.add(S.particles)}
 makeSnow();
 // Keep the physics clock independent of rendering throughput. The substeps
 // inside updateRace limit collision travel even when a frame takes 120 ms.

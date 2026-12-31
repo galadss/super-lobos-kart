@@ -4,7 +4,7 @@ import {KART_WIDTH} from './road.js';
 import {roadOffset} from './shortcut.js';
 const respawn=6.5;
 const digits=new Map();
-import {rollItem} from './powers.js';
+import {rollItem,rare} from './powers.js';
 function numberMaterial(n){
   if(!digits.has(n)){
     const canvas=document.createElement('canvas');
@@ -75,7 +75,7 @@ export function resolveCrates(S,dt,onCollect){
 function openBox(r,onCollect,crate,rank){
   const slot=r.items.indexOf(null);
   if(slot<0)return;
-  const item=rollItem(rank?.(r)??1);
+  const item=districtRoll(rank?.(r)??1,crate?.district);
   r.items[slot]=item;
   onCollect(r,item,crate);
 }
@@ -145,4 +145,10 @@ export function cargoRenderer(scene,box){
     if(count)train.instanceMatrix.needsUpdate=true;
   }
   return draw;
+}
+
+export function districtRoll(rank,profile,random=Math.random){
+  const original=rollItem(rank,random);
+  if(!profile||rare.includes(original)||random()>=.65)return original;
+  return profile.items[random()<.5?0:1];
 }

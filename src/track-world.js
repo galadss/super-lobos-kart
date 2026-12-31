@@ -1,3 +1,5 @@
+import {populate} from './living-world.js';
+import {hazardLane} from './districts.js';
 import {createWater} from './water.js';
 import {inGap,airTarget} from './air-crossing.js';
 import {solids,roadIndex,roadSweep} from './world-contact.js';
@@ -275,6 +277,7 @@ function placeObstacle(parent,spec,p) {
   model.translateX(-(bounds.min.x+bounds.max.x)*.5*model.scale.x);
   model.translateY(-bounds.min.y*model.scale.y);
   parent.add(model);
+  return model;
 }
 function decorate(parent,track,{height,clear},random) {
   const aquatic=[...track.tubes,...track.dives];
@@ -373,9 +376,10 @@ export function buildCircuitWorld(track,scene) {
   const root=new THREE.Group(),random=seededRandom(track.seed+10000),theme=themes[track.theme];
   root.name=track.name;scene.add(root);
   const shortcut=makeShortcut(track),water=createWater(track),landscape=terrain(root,track,shortcut,theme,water);
+  const district=populate(root,track,landscape,water.time);
   const paint={
-    road:asphalt(material(theme.road,track.theme==='sea'?.21:track.loops.length?.27:.025),track),edge:material(theme.edge,.18),
-    light:material('#e6f4ff',track.loops.length?.25:0),dark:material(theme.dark)
+    road:asphalt(material(theme.road,track.theme==='sea'?.21:track.loops.length?.27:.025),track,district.colors,water.time),edge:material(district.colors[0],.48),
+    light:material(district.colors[1],.35),dark:material(theme.dark)
   };
   const sweep=pavement(root,track,shortcut,paint);
   markings(root,track,shortcut,paint);
@@ -399,19 +403,31 @@ export function buildCircuitWorld(track,scene) {
       if(d>g.start-85&&d<g.end+68)phases[j]=track.phaseForUnits(d<g.mid?g.start-92-(g.mid-d)*.3:g.end+75+(d-g.mid)*.3);
     }
   }
-  const dangerPaint=[],rampPaint=[];
+  const dangerPaint=[],rampPaint=[],movingPaint=[];
   order.forEach((spec,i)=>{
     const group=spec.effect==='ramp'?ramps:obstacles;
     const lane=LANE_CENTERS[(track.index+group.length)%LANE_CENTERS.length],phase=phases[i];
-    placeObstacle(root,spec,track.sample(phase,lane));
+    const model=placeObstacle(root,spec,track.sample(phase,lane));
+    const moving=group===obstacles&&group.length%5===track.round;
+    const drift=moving?{base:lane,model,origin:model.position.clone(),speed:1.05+track.round*.21,offset:track.seed%50+i}:null;
     const marks=group===ramps?rampPaint:dangerPaint;
     for(let j=0;j<5;j++){
-      const p=track.sample(phase-track.phaseForUnits(3+j*2.8),lane);
+      const at=phase-track.phaseForUnits(3+j*2.8);
+      if(moving){
+        // Mark the entire lateral travel, with three columns of caution stripes.
+        for(const offset of [0,1.7,3.4]){
+          const p=track.sample(at,lane-Math.sign(lane)*offset);
+          movingPaint.push({p:{...p,y:p.y+.075},size:[1.48,.034,.57]});
+        }
+        continue;
+      }
+      const p=track.sample(at,lane);
       marks.push({p:{...p,y:p.y+.065},size:[2.58-j*.24,.026,.8-j*.1]});
     }
-    group.push({phase,lane,width:spec.width/2,height:spec.height,effect:spec.effect,id:spec.id});
+    group.push({phase,lane,width:spec.width/2,height:spec.height,effect:spec.effect,id:spec.id,drift});
   });
   instanceBoxes(root,dangerPaint,material('#ff6522',.85));
+  instanceBoxes(root,movingPaint,material('#ff345f',1.1));
   instanceBoxes(root,rampPaint,material('#2affac',.85));
   // Stagger pairs across the width, halfway between successive obstacles.
   for(let i=0;i<8;i++){
@@ -422,11 +438,12 @@ export function buildCircuitWorld(track,scene) {
       const lane=LANE_CENTERS[j],p=track.sample(phase,lane);
       const group=new THREE.Group(),cube=new THREE.Mesh(new THREE.BoxGeometry(1.38,1.38,1.38),pickupPanel());
       cube.rotation.set(.14,Math.PI/4,.16);group.add(cube);
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.94,.052,6,24),material('#55eeff',1.25));
+      const local=i%2===0&&j<2;
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.94,local?.12:.052,6,24),material(local?'#ffbe24':'#55eeff',1.25));
       ring.rotation.x=Math.PI/2;ring.position.y=-1.14;group.add(ring);
       group.position.set(p.x,p.y+1.45,p.z);
       root.add(group);
-      crates.push({group,phase,lane,baseY:p.y+1.45,active:true,respawn:0});
+      crates.push({group,phase,lane,district:local?district:null,baseY:p.y+1.45,active:true,respawn:0});
     }
   }
   if(!['space','deep'].includes(track.biome)){
@@ -435,6 +452,12 @@ export function buildCircuitWorld(track,scene) {
   }
   const effects=buildEffects(root,track,landscape,random,water),hoops=[];
   function update(camera,time,racers,intro=0){
+    for(const o of obstacles)if(o.drift){
+      const {model,base,origin}=o.drift;
+      o.lane=hazardLane(o,time);
+      model.position.copy(origin);
+      model.translateX(o.lane-base);
+    }
     water.update(time+intro,racers);
     effects(camera,time+intro);
     for(const {holder,ring} of hoops){
@@ -505,7 +528,7 @@ export function buildCircuitWorld(track,scene) {
   }
   instanceBoxes(root,beams,material('#16efff',2));
   instanceBoxes(root,lines,material('#60fcff',1.5));
-  return {root,ramps,obstacles,crates,shortcut,update,gates,sweep,ground:landscape.height,
+  return {root,district,ramps,obstacles,crates,shortcut,update,gates,sweep,ground:landscape.height,
     collision:solids(root),surface:roadIndex(track,shortcut),view:viewDistance(root)};
 }
 export function disposeCircuitWorld(root,scene) {
