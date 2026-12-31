@@ -206,7 +206,7 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
       next.x+=hit.x*(.04-into);
       next.z+=hit.z*(.04-into);
       // Subtract the inward component. A falling kart cannot turn a wall into a booster.
-    r.speed=clamp(r.speed-into*.33);
+      r.speed=Math.max(0,r.speed+into*.33);
       r.pushSpeed=0;
       r.scrape=.18;
       surface=world.surface(next.x,next.z,next.y);
@@ -267,6 +267,10 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
   r.drifting=false;r.driftSide=0;
   r.heading=angleDelta(r.bearing,r.travel);
   r.jumpY=surface?Math.max(.01,next.y-surface.y):.01;
-  if(next.y<=world.ground(next.x,next.z))return Math.sign(r.lane)||1;
+  const floor=world.ground(next.x,next.z);
+  if(next.y<=floor){
+    next.y=floor;
+    return Math.sign(r.lane)||1;
+  }
   return 0;
 }

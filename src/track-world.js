@@ -276,7 +276,14 @@ function terrain(parent,track,shortcut,theme,water) {
     const threshold=(ROAD_HALF+2+radius)**2;
     return !points.some(q=>(q.x-p.x)**2+(q.z-p.z)**2<threshold);
   }
-  return {height,clear};
+  // Physics only: one horizontal plane below the lowest route, including
+  // the fork. Do not move scenery or create side walls around flying karts.
+  const rescueY=points.reduce((low,p)=>Math.min(low,p.y),Infinity)-20;
+  function ground(x,z){
+    const terrainY=height(x,z);
+    return Number.isFinite(terrainY)?Math.max(rescueY,terrainY):rescueY;
+  }
+  return {height,clear,ground,rescueY};
 }
 
 function placeObstacle(parent,spec,p) {
@@ -539,7 +546,7 @@ export function buildCircuitWorld(track,scene) {
   }
   instanceBoxes(root,beams,material('#16efff',2));
   instanceBoxes(root,lines,material('#60fcff',1.5));
-  return {root,district,ramps,obstacles,crates,shortcut,update,gates,sweep,ground:landscape.height,
+  return {root,district,ramps,obstacles,crates,shortcut,update,gates,sweep,ground:landscape.ground,rescueY:landscape.rescueY,
     collision:solids(root),surface:roadIndex(track,shortcut),view:viewDistance(root)};
 }
 export function disposeCircuitWorld(root,scene) {
