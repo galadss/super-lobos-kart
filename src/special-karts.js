@@ -47,6 +47,7 @@ export function specialBody(b,e){
     add('tube',chrome,0,r,z,.11,2,.11,0,0,pi/2);
     sides(s=>{
       const x=s*1.01;
+      b.beginWheel();
       const profile=[[.54,-1],[.88,-1],[.99,-.81],[1,.81],[.88,1],[.54,1]]
         .map(([a,l])=>new THREE.Vector2(r*a,t*l));
       add(new THREE.LatheGeometry(profile,20).toNonIndexed(),'#141727',x,r,z,1,1,1,0,0,pi/2);
@@ -57,6 +58,7 @@ export function specialBody(b,e){
         const a=j*2*pi/5;
         box(trim,x+s*(t+.024),r+Math.cos(a)*r*.34,z+Math.sin(a)*r*.34,.035,r*.27,.056,a);
       }
+      b.endWheel(x,r,z,t);
     });
   }
   box(ink,0,.68,-.58,.86,.77,.2,-.16);

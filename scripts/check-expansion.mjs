@@ -4,7 +4,7 @@ import {resolveKartContacts} from '../src/kart-contacts.js';
 import assert from 'node:assert/strict';
 import {Group} from 'three';
 import {drivers} from '../src/drivers.js';
-import {fitKit,deployWings} from '../src/kart-kit.js';
+import {fitKit,deployWings,rollTyres} from '../src/kart-kit.js';
 import {tune,validKit,abilities,attributes,partNames} from '../src/parts.js';
 import {updateFlight} from '../src/flight.js';
 import {resolveCrates,refill,stealBoxes} from '../src/pickups.js';
@@ -21,6 +21,15 @@ for(let k=0;k<4;k++){
   for(let i=0;i<10;i++){
     const kit=validKit();kit[k]=i;
     fitKit(kart,drivers[0].color,kit);
+    assert.equal(kart.userData.tyres.length,4);
+    rollTyres(kart,.2,1,.1);
+    for(const t of kart.userData.tyres){
+      assert(Math.abs(t.rotation.x*t.userData.radius-.2)<1e-6);
+      assert.equal(t.rotation.y>0,t.position.z>0);
+      const old=t.rotation.x;
+      rollTyres(kart,.5,1,0);
+      assert.equal(t.rotation.x,old);
+    }
     const geometry=kart.userData.sections[k].meshes.map(m=>m.geometry.attributes.position.array);
     for(const vertices of geometry)assert(vertices.every(Number.isFinite));
     geometries.add(geometry.map(g=>g.join(',')).join('|'));
@@ -29,7 +38,7 @@ for(let k=0;k<4;k++){
   }
   assert.equal(geometries.size,10);assert.equal(stats.size,10);
 }
-assert.equal(kart.children.length,6);
+assert.equal(kart.children.length,9);
 deployWings(kart,1);
 assert(kart.userData.wings.every(m=>m.scale.x>=1));
 

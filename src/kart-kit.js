@@ -31,13 +31,34 @@ function builder(base){
     const geo=new THREE.ExtrudeGeometry(shape,{depth:h,bevelSize:.02,bevelThickness:.02,bevelSegments:1});
     add(geo,color,x,y,z,1,1,1,pi/2);
   };
-  const bake=()=>{
-    const mesh=new THREE.Mesh(mergeGeometries(parts),metal);
-    parts.forEach(g=>g.dispose());parts.length=0;
+  const bake=(start=0)=>{
+    const batch=parts.splice(start);
+    const mesh=new THREE.Mesh(mergeGeometries(batch),metal);
+    batch.forEach(g=>g.dispose());
     mesh.castShadow=true;mesh.receiveShadow=true;
     return mesh;
   };
-  return {add,slab,bake,dark,steel,white,shadow};
+  const tyres=[];
+  let start;
+  function beginWheel(){start=parts.length}
+  function endWheel(x,r,z,halfWidth){
+    // A raised seam and asymmetric tread make rotation visible from behind,
+    // including on solid disc rims with no spokes.
+    const side=Math.sign(x);
+    for(let j=0;j<7;j++){
+      const a=j*2*pi/7;
+      add('box',j===0?'#626e80':'#283246',x,r+r*Math.cos(a),z+r*Math.sin(a),halfWidth*1.48,.012,.043,a);
+    }
+    add('box','#c0ccd6',x+side*(halfWidth+.005),1.82*r,z,.017,.055,.105);
+    const tyre=bake(start);
+    tyre.geometry.translate(-x,-r,-z);
+    tyre.position.set(x,r,z);
+    tyre.rotation.order='YZX';
+    tyre.userData.radius=r;
+    tyre.userData.axleX=x;
+    tyres.push(tyre);
+  }
+  return {add,slab,bake,dark,steel,white,shadow,beginWheel,endWheel,tyres};
 }
 function wheels(b,id,c){
   const {add,dark,white,steel,shadow}=b;
@@ -46,6 +67,7 @@ function wheels(b,id,c){
   const hub=[.5,.38,.71,.62,.46,.54,.64,.41,.58,.68][id];
   for(const s of [-1,1])for(const z of [-1.02,1.02]){
     const x=s*.99,H=radius;
+    b.beginWheel();
     add('tube',dark,x,H,z,2*H,.42,2*H,0,0,pi/2);
     add('tube',id===2?c:shadow,s*1.19,H,z,hub,.055,hub,0,0,pi/2);
     add('rim',id===9?white:c,s*1.218,H,z,hub,hub,hub,0,pi/2);
@@ -62,6 +84,7 @@ function wheels(b,id,c){
     }
     if([5,9].includes(id))for(const size of [.32,.44])add('rim',id===9?dark:white,s*1.225,H,z,size,size,size,0,pi/2);
     add('tube',id===5?c:white,s*1.24,H,z,.145,.035,.145,0,0,pi/2);
+    b.endWheel(x,H,z,.21);
   }
 }
 function fairing(b,id,c){
@@ -145,10 +168,14 @@ export function fitKit(group,color,choices){
   data.sections.forEach(part=>part.meshes.forEach(m=>m.visible=!special));
   if(special){
     if(!data.signature){
-      data.signature=specialBody(builder(special.color),special);
+      const b=builder(special.color);
+      data.signature=specialBody(b,special);
+      data.signature.add(...b.tyres);
       group.add(data.signature);
     }
     data.body=data.signature;
+    data.tyres=data.signature.children;
+    resetTyres(data.tyres);
     return;
   }
   data.body=data.stockBody;
@@ -163,11 +190,25 @@ export function fitKit(group,color,choices){
       meshes=[turbines,...sides];data.wings=sides;
     }else{
       [wheels,fairing,engine][cat](b,id,color);
-      meshes=[b.bake()];
+      meshes=cat===0?b.tyres:[b.bake()];
     }
     group.add(...meshes);data.sections[cat]={id,meshes};
   });
+  data.tyres=data.sections[0].meshes;
+  resetTyres(data.tyres);
   deployWings(group,0);
+}
+function resetTyres(tyres){
+  for(const tyre of tyres)tyre.rotation.set(0,0,0);
+}
+// Distance in visual scene units; +Z motion rolls about the positive X axle.
+export function rollTyres(group,distance,steer,dt){
+  if(!dt)return;
+  for(const tyre of group.userData.tyres||[]){
+    const turn=tyre.position.z>0?steer*.37:0;
+    tyre.rotation.y=THREE.MathUtils.damp(tyre.rotation.y,turn,14,dt);
+    tyre.rotation.x=(tyre.rotation.x+distance/tyre.userData.radius)%(2*pi);
+  }
 }
 export function deployWings(group,t){
   group.userData.wings?.forEach((m,i)=>{

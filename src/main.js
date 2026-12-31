@@ -45,7 +45,7 @@ import {playerName,bindProfile,mountControls,touch,resetTouch} from './player-ui
 import './mobile.css';
 import {tune,preset} from './parts.js';
 import {makeGarage} from './garage.js';
-import {fitKit,deployWings} from './kart-kit.js';
+import {fitKit,deployWings,rollTyres} from './kart-kit.js';
 import {resolveCrates,animateCrate,refill,stealBoxes,cargoRenderer} from './pickups.js';
 import {updateFlight} from './flight.js';
 import {drawTurnGuide} from './turn-guide.js';
@@ -1352,6 +1352,7 @@ function updateCamera(dt){
   if(S.countdown<=3)overlay?.remove();
   if(S.view==='results'&&S.parade){
     victoryLap(camera,currentTrack,S.parade,dt);
+    rollTyres(S.parade.kart,(23+24*Math.exp(-S.parade.time))*dt/5.25,0,dt);
     const data=S.parade.kart.userData;
     faceCamera(data.driver,camera,0);
     data.controls.pose(data.driver,0,dt);
@@ -1373,6 +1374,8 @@ function updateCamera(dt){
     for(const r of S.racers){
       details[r.index](r.finished?null:r,camera,S.economy);
       const data=r.group.userData;
+      if(!S.paused&&!r.ejected&&!r.finished&&S.countdown<=0)
+        rollTyres(r.group,r.speed*20/3.6/METERS_PER_UNIT*dt,r.wheelInput||0,dt);
       if(data.ejectedSprite.visible)faceCamera(data.ejectedSprite.children[0],camera);
       if(!r.finished)faceCamera(r.group.visible?data.driver:data.distant,camera,clamp(r.slip,-.55,.55));
       if(r.group.visible&&!r.finished)data.controls.pose(data.driver,r.wheelInput||0,S.paused?0:dt);

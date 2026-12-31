@@ -6,7 +6,7 @@ import {baseIds,editions} from '../src/editions.js';
 import {drivers,driverSelection} from '../src/drivers.js';
 import {tune,validKit} from '../src/parts.js';
 import {createProgress,trophies} from '../src/achievements.js';
-import {fitKit} from '../src/kart-kit.js';
+import {fitKit,rollTyres} from '../src/kart-kit.js';
 import {riderPlane,faceCamera} from '../src/rider.js';
 
 const ids=[...baseIds,...editions.map(e=>e.id)];
@@ -73,11 +73,15 @@ for(const e of editions){
  assert(signature.visible);
  const model=signature.geometry;
  for(const key of ['position','normal','color'])assert(model.attributes[key].array.every(Number.isFinite),e.id);
- model.computeBoundingBox();
- const {min,max}=model.boundingBox;
+ const {min,max}=new T.Box3().setFromObject(signature,true);
  assert(min.y>=-.01&&min.y<.02&&max.y<1.5,e.id);
  assert(min.x>=-1.35&&max.x<=1.35&&min.z>=-1.8&&max.z<=1.8,e.id);
- assert(model.attributes.position.count/3<12000,e.id);
+ const tyres=group.userData.tyres;
+ assert.equal(tyres.length,4);
+ const triangles=tyres.reduce((n,t)=>n+t.geometry.attributes.position.count,model.attributes.position.count)/3;
+ assert(triangles<12000,e.id);
+ rollTyres(group,.5,-1,1/30);
+ assert(tyres.every(t=>t.rotation.x>0&&(t.position.z>0?t.rotation.y<0:t.rotation.y===0)));
  geometry.add(signature.geometry.attributes.position.count);
  fitKit(group,e.color,[0,0,0,0]);
  assert(!signature.visible);
