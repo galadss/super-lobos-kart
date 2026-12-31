@@ -4,7 +4,7 @@ export function mountPreview(ui,S,track){
   if(S.countdown<=3)return;
   ui.insertAdjacentHTML('afterbegin',`<section class="track-preview">
     <header>SUPER LOBOS KART　 /　 CIRCUITO ${String(S.circuitIndex+1).padStart(2,'0')}</header>
-    <div><small>${S.championship?'GRAND PRIX　 •　 ETAPA '+(S.round+1)+'/4':'CORRIDA'}　 •　 3 VOLTAS</small>
+    <div><small>${S.championship?'GRAND PRIX　 •　 ETAPA '+(S.round+1)+'/4':'CORRIDA'}　 •　 3 VOLTAS${track.crossings.length?'　 •　 VOO OBRIGATÓRIO':''}</small>
     <strong>${track.name}</strong></div>
     ${S.online?'':'<button type="button">Pular prévia　»</button>'}<i></i></section>`);
   const skip=ui.querySelector('.track-preview button');
@@ -15,7 +15,7 @@ export function previewCamera(cam,track,left,overlay){
   const phase=track.phaseForUnits;
   const [start,travel,height,side,lead]=[
     [1.24,96,53-23*f,26-24*f,54],
-    [3.68,86,6+6*f,-4+8*f,27],
+    track.crossings.length?[phase(track.crossings[0].start-35),120,5,0,36]:[3.68,86,6+6*f,-4+8*f,27],
     [0,55,24-15*f,13*(1-f),27-11*f]
   ][shot];
   const d=start+phase(travel*f-(shot===2?90:0));

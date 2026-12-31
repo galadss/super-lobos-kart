@@ -1,3 +1,4 @@
+import {inGap} from './air-crossing.js';
 import * as T from 'three';
 import {TAU} from './circuits.js';
 import {ROAD_HALF} from './road.js';
@@ -140,7 +141,7 @@ export function roadIndex(track,fork){
         phase+=track.phaseForUnits(correction);
         mid=track.sample(phase);
       }
-      if(mid.loop)continue;
+      if(mid.loop||inGap(track,phase/TAU*track.length))continue;
       const shift=fork.offset((phase-fork.entry)/(fork.exit-fork.entry));
       const shortcut=shift<0&&lane<shift/2;
       const offset=shortcut?lane-shift:lane;

@@ -1,3 +1,4 @@
+import {inGap} from './air-crossing.js';
 import * as T from 'three';
 import {inTunnel} from './environment.js';
 import {tileSurface} from './visibility.js';
@@ -63,6 +64,7 @@ export function roadside(root,track,boxes,material){
   }
   for(let j=0;j<n;j++){
     const d=(j+.5)*ds;
+    if(inGap(track,d,3))continue;
     if(track.loops.some(l=>d>l.start-65&&d<l.end+24))continue;
     for(const s of [-1,1]){
       const edge=track.edges[2*j+(s>0?1:0)];
@@ -78,7 +80,7 @@ export function roadside(root,track,boxes,material){
   if(track.light.dark||track.light.dusk){
     for(let d=0;d<track.length-12;d+=36){
       const phi=track.phaseForUnits(d),u=d/track.length;
-      if(inTunnel(track,phi)||track.sample(phi).loop||track.tubes.some(([a,b])=>u>a&&u<b))continue;
+      if(inGap(track,d,4)||inTunnel(track,phi)||track.sample(phi).loop||track.tubes.some(([a,b])=>u>a&&u<b))continue;
       for(const s of [-1,1]){
         if(s<0&&u>.29&&u<.405)continue;
         place(poles,d,s*9.52,3.38,.17,6.78,.21);

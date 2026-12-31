@@ -1,3 +1,4 @@
+import {inGap,airTarget} from './air-crossing.js';
 import {solids,roadIndex,roadSweep} from './world-contact.js';
 import {makeGates} from './checkpoints.js';
 import {asphalt,roadside} from './lighting.js';
@@ -66,6 +67,7 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
       band(-.22,-.09,.045,.045,light);
       band(.02,.43,.055,.055,curb);
     }
+    if(inGap(track,(a.d+b.d)/2)){a=b;continue}
     strip(road,-H,H);
     border(1,0,0);
     border(-1,a.shift,b.shift);
@@ -118,6 +120,7 @@ function markings(parent,track,shortcut,{light,dark,edge}){
     list.push({p:{...p,y:p.y+y*Math.cos(p.pitch||0),x:p.x-h*Math.sin(p.yaw),z:p.z-h*Math.cos(p.yaw)},size});
   }
   for(let d=7;d<track.length-18;d+=9){
+    if(inGap(track,d,2))continue;
     const phase=track.phaseForUnits(d);
     for(const x of dividers)add(white,track.sample(phase,x),.046,[.075,.018,2.6]);
     const t=(phase-shortcut.entry)/(shortcut.exit-shortcut.entry);
@@ -367,6 +370,12 @@ export function buildCircuitWorld(track,scene) {
     const u=(i+1+(random()-.5)*.3)/26*.85;
     return TAU*(u>.28?u+.13:u);
   }));
+  for(const g of track.crossings){
+    for(let j=0;j<phases.length;j++){
+      const d=phases[j]/TAU*track.length;
+      if(d>g.start-85&&d<g.end+68)phases[j]=track.phaseForUnits(d<g.mid?g.start-92-(g.mid-d)*.3:g.end+75+(d-g.mid)*.3);
+    }
+  }
   const dangerPaint=[],rampPaint=[];
   order.forEach((spec,i)=>{
     const group=spec.effect==='ramp'?ramps:obstacles;
@@ -384,7 +393,8 @@ export function buildCircuitWorld(track,scene) {
   // Stagger pairs across the width, halfway between successive obstacles.
   for(let i=0;i<8;i++){
     const left=phases[i*3],right=phases[i*3+1];
-    const phase=Math.min((left+right)/2,left+track.phaseForUnits(38));
+    let phase=Math.min((left+right)/2,left+track.phaseForUnits(38));
+    for(const g of track.crossings)if(Math.abs(phase-g.phase)<track.phaseForUnits((g.end-g.start)/2+22))phase=track.phaseForUnits(g.start-75);
     for(let j=i%2;j<LANE_CENTERS.length;j+=2){
       const lane=LANE_CENTERS[j],p=track.sample(phase,lane);
       const group=new THREE.Group(),cube=new THREE.Mesh(new THREE.BoxGeometry(1.38,1.38,1.38),pickupPanel());
@@ -400,10 +410,55 @@ export function buildCircuitWorld(track,scene) {
     decorate(root,track,landscape,random);
     if(track.theme!=='sky')mountainRanges(root,track,landscape,random);
   }
-  const update=buildEffects(root,track,landscape,random);
+  const effects=buildEffects(root,track,landscape,random),hoops=[];
+  function update(camera,time){
+    effects(camera,time);
+    for(const {holder,ring} of hoops){
+      const p=airTarget(ring,time);
+      holder.position.set(p.x,p.y,p.z);
+    }
+  }
   const gates=makeGates(track);
   const beams=[],lines=[];
   for(const g of gates.slice(0,-1)){
+    if(g.air){
+      for(const ring of g.air.rings){
+        const holder=new THREE.Group();
+        holder.rotation.y=ring.yaw;
+        holder.position.set(ring.x,ring.y+3.4,ring.z);
+        root.add(holder);hoops.push({holder,ring});
+        const glow=ring.moving?'#ffb822':'#14eaff';
+        const lit=new THREE.MeshBasicMaterial({color:glow,toneMapped:false});
+        lit.userData.transient=true;
+        for(const [radius,color] of [[1,glow],[1.06,'#17244a'],[1.09,glow]]){
+          const hoop=new THREE.Mesh(new THREE.TorusGeometry(1,radius===1?.034:.016,6,64),radius===1.06?material(color,.2):lit);
+          hoop.scale.set(10.1*radius,7*radius,8);holder.add(hoop);
+        }
+        for(const sign of [-1,1]){
+          const wing=new THREE.Mesh(new THREE.OctahedronGeometry(1),lit);
+          wing.position.x=sign*11.8;wing.scale.set(1.65,.54,.48);holder.add(wing);
+        }
+      }
+      for(const end of [g.air.start-1,g.air.end+1]){
+        const p=track.sample(track.phaseForUnits(end));
+        lines.push({p:{...p,y:p.y+.09},size:[16.6,.05,1.55]});
+      }
+      for(const side of [-1,1]){
+        for(let i=0;i<6;i++){
+          const p=track.sample(track.phaseForUnits(g.air.end+5+i*5),side*6.9);
+          lines.push({p:{...p,y:p.y+.1},size:[1.3,.06,2.7]});
+        }
+        for(let d=g.air.start+5;d<g.air.end;d+=8){
+          const p=track.sample(track.phaseForUnits(d),side*8.65);
+          beams.push({p:{...p,y:p.y+1.65},size:[.28,.28,3.8]});
+        }
+        for(let j=0;j<10;j++){
+          const p=track.sample(track.phaseForUnits(g.air.start-62+j*6),side*3.8);
+          lines.push({p:{...p,y:p.y+.08,yaw:p.yaw+side*.28},size:[7.8,.04,.92]});
+        }
+      }
+      continue;
+    }
     const tile=document.createElement('canvas');
     tile.width=tile.height=128;
     const ctx=tile.getContext('2d');

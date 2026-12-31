@@ -1,3 +1,4 @@
+import {targetGate,chargeApproach,flyAI,airCue,approachGap,laneDistance,resetAirRun} from './air-crossing.js';
 import {activate,nearest,rare,timers,traps,trapHit,tickPowers} from './powers.js';
 import {createChaseCamera} from './chase-camera.js';
 import {KO_TIME,returnToRace,tickProtection,canTarget} from './knockout.js';
@@ -296,6 +297,11 @@ function updateEjection(r,dt){
   }
   r.ejectionDriverPosition.y=Math.max(r.ejectionGround+.25,r.ejectionDriverPosition.y);
   if (r.ejectionTimer <= 0) {
+    const failed=approachGap(currentTrack,r);
+    if(failed&&r.nextGate>=failed.gate&&r.nextGate<=failed.gate+1&&laneDistance(currentTrack,r)<failed.end+12){
+      r.nextGate=failed.gate;
+      resetAirRun(r,failed,currentTrack);
+    }
     if(r.missed){
       r.distance=r.laps*TAU+(r.nextGate?trackWorld.gates[r.nextGate-1].phase:0)+phaseUnits(10);
       r.missed=false;r.shortcut=false;
@@ -307,6 +313,11 @@ function updateEjection(r,dt){
       r.distance=r.laps*TAU+recover.phase-phaseUnits(20);
     }
     if (r.shortcut && forkProgress(r.distance,S.secret)<0) r.shortcut=false;
+    const gap=approachGap(currentTrack,r);
+    if(gap&&laneDistance(currentTrack,r)>=gap.start-8&&laneDistance(currentTrack,r)<=gap.end){
+      r.nextGate=Math.min(r.nextGate,gap.gate);
+      resetAirRun(r,gap,currentTrack);
+    }
     const loop=racerPoint(r).loop;
     if(loop){
       r.distance=Math.floor(r.distance/TAU)*TAU+loop.entry-phaseUnits(65);
@@ -939,7 +950,7 @@ function updatePlayer(p,input,dt){
   return p.nitroActive;
 }
 
-function updateAI(r,dt){
+function updateAI(r,dt,crossing){
   releaseSuspension(r,false);
   if(r.free){updateJump(r,dt,false);return}
   if(S.time>=r.nextUse&&r.items.some(Boolean)){
@@ -954,9 +965,9 @@ function updateAI(r,dt){
     r.nextDecision=S.time+.14;
   }
   const line=r.targetLane+.12*Math.sin(S.time*.7+r.aiPhase);
-  steer(r,clamp((line-r.lane)*.62,-1,1),dt);
+  if(!r.flying)steer(r,clamp((line-r.lane)*.62,-1,1),dt);
   if(r.ejected)return;
-  updateJump(r,dt,false);
+  if(!crossing||!flyAI(r,crossing,laneDistance(currentTrack,r),dt,S.time))updateJump(r,dt,false);
   // Pace assistance starts gradually once the pack stretches. Rivals
   // still need time to reach their own top speed after every impact.
   const pace=.932+.013*Math.sin(S.time*.5+r.aiPhase)+clamp(gap*.00075,-.23,.13);
@@ -1068,7 +1079,12 @@ function stepRace(p,input,dt){
     }
     const remote=remotes.get(r.index);
     if(S.online&&!r.ai&&r!==p&&!lobby.players.some(u=>u.slot===r.index))r.ai=true;
-    if(r.ai)updateAI(r,dt);
+    const crossing=chargeApproach(currentTrack,r);
+    if(r.ai&&crossing&&r.flying&&r.stamina<=0){
+      resetAirRun(r,crossing,currentTrack);
+      r.gateFrom=null;
+    }
+    if(r.ai)updateAI(r,dt,crossing);
     else{
       const control=r===p?input:remote&&performance.now()-remote.at<650?remote:netInput({});
       if(control.pressed&1){control.jump=true;r.jumpHeldLast=false}
@@ -1100,7 +1116,16 @@ function stepRace(p,input,dt){
     if(r.finished || r.ejected)continue;
     updateTrackInteractions(r,dt);
     if(!r.gateFrom)continue;
-    const lap=checkPass(r,trackWorld.gates,r.gateFrom,r.free||racerPoint(r));
+    const ring=r.ring||0,air=trackWorld.gates[r.nextGate].air;
+    const end=r.free||racerPoint(r);
+    const lap=checkPass(r,trackWorld.gates,r.gateFrom,end,S.time);
+    if(air&&r.nextGate===air.gate&&r.ring>ring)tell(r,'ANEL '+r.ring+' • VOO RECARREGADO',.7);
+    if(air&&r.nextGate>air.gate)tell(r,'TRAVESSIA COMPLETA • VOO RECARREGADO',1);
+    const retry=trackWorld.gates[r.nextGate]?.air;
+    if(r.missed&&retry&&r.grounded&&r.distance>=r.laps*TAU+retry.phase){
+      resetAirRun(r,retry,currentTrack);
+      tell(r,'PORTAL PERDIDO • ATIVE O VOO',2);
+    }
     if(lap){
       // Keep the exact crossing point. Snapping back onto the line can
       // trigger a second crossing on the next physics step.
@@ -1149,7 +1174,7 @@ function updateReadouts(p){
     jumpButton.classList.toggle('unavailable',action==='Voo'&&(p.flightSpent||p.stamina<.55));
   }
   showEffects(p);
-  minimap.draw(p,S.racers,racerPoint(p),trackWorld.gates[p.nextGate]);
+  minimap.draw(p,S.racers,racerPoint(p),targetGate(trackWorld.gates,p,S.time),S.time);
 }
 function updateRace(dt,pad){
   if(S.paused || dt<=0)return;
@@ -1217,9 +1242,9 @@ function updateRace(dt,pad){
       toast(reward?'PILOTO LIBERADO   •   '+reward.name.toUpperCase():'CONQUISTA   •   '+newAwards[0].toUpperCase());
     }
   }
-  const gate=trackWorld.gates[p.nextGate];
+  const gate=targetGate(trackWorld.gates,p,S.time);
   const cue=gateCue(p,gate,racerPoint(p));
-  drawTurnGuide(ui,p,currentTrack,S.lookBack,p.missed?'FALTOU · '+cue:p.free||Math.hypot(gate.x-p.group.position.x,gate.z-p.group.position.z)<110?cue:'');
+  drawTurnGuide(ui,p,currentTrack,S.lookBack,airCue(currentTrack,p,S.time)||(p.missed?'FALTOU · '+cue:p.free||Math.hypot(gate.x-p.group.position.x,gate.z-p.group.position.z)<110?cue:''));
   if(p.scrape>0&&S.messageTime<=0)raceMessage('BORDA   •   VIRE PARA A PISTA',.34);
   if(!p.free&&!p.missed&&Math.cos(p.heading)<-.35 && S.messageTime<=0)raceMessage('SENTIDO CONTRÁRIO',.35);
   const t=document.querySelector('#toast');

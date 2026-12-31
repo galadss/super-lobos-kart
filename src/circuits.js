@@ -1,3 +1,4 @@
+import {buildCrossings} from './air-crossing.js';
 import {prepareEnvironment} from './environment.js';
 import {shapeCircuit} from './coaster.js';
 import * as THREE from 'three';
@@ -98,6 +99,7 @@ export function createCircuit(index) {
   };
   shapeCircuit(track);
   prepareEnvironment(track);
+  buildCrossings(track);
   cache.set(index,track);
   return track;
 }

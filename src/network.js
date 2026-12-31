@@ -10,7 +10,7 @@ export function netInput(i){
     look:!!i.look,turbo:!!i.turbo,jump:!!i.jump,drift:!!i.drift,trick:!!i.trick};
 }
 export function packRace(S,done){
-  return {effects:S.racers.map(r=>timers.map(k=>round(r[k]||0))),motion:S.racers.map(r=>[r.laps,r.nextGate,!!r.missed,r.free?[r.free.x,r.free.y,r.free.z,r.travel,r.verticalVelocity].map(round):null]),wheels:S.racers.map(r=>Math.round((r.wheelInput||0)*100)),clock:S.time,count:S.countdown,done,message:S.racers.map(r=>r.noticeEnd>S.time?r.notice:''),
+  return {rings:S.racers.map(r=>r.ring||0),effects:S.racers.map(r=>timers.map(k=>round(r[k]||0))),motion:S.racers.map(r=>[r.laps,r.nextGate,!!r.missed,r.free?[r.free.x,r.free.y,r.free.z,r.travel,r.verticalVelocity].map(round):null]),wheels:S.racers.map(r=>Math.round((r.wheelInput||0)*100)),clock:S.time,count:S.countdown,done,message:S.racers.map(r=>r.noticeEnd>S.time?r.notice:''),
     k:S.racers.map(r=>[values.map(v=>round(r[v]||0)),flags.map(f=>!!r[f]),r.items.map(item=>items.indexOf(item)),
       r.ejected?[r.ejectionKartPosition.toArray(),r.ejectionDriverPosition.toArray()]:null]),
     c:S.crates.map(c=>round(c.respawn)),
@@ -27,6 +27,7 @@ export function readRace(S,data,pointAt,fx){
   if(message&&typeof message==='string'){S.message=message.slice(0,96);S.messageTime=.18}
   S.racers.forEach((r,i)=>{
     const [v,f,inventory,flight]=data.k[i];
+    r.ring=clamp(data.rings?.[i],0,4)|0;
     r.wheelInput=clamp(data.wheels?.[i]/100,-1,1);
     const [laps,next,missed,xyz]=data.motion?.[i]||[0,0,false,null];
     r.laps=clamp(laps|0,0,3);r.nextGate=clamp(next|0,0,6);r.missed=!!missed;

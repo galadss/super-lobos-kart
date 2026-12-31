@@ -22,7 +22,7 @@ export function courseMarkup(gpIndex) {
   const gp=GRAND_PRIX[gpIndex];
   const cards=gp.circuits.map((name,round)=>{
     const index=gpIndex*4+round,track=createCircuit(index);
-    return '<button class="circuit-card" data-circuit="'+index+'" style="--region:'+gp.color+'"><div class="circuit-map">'+circuitMapSvg(index)+'</div><div class="circuit-copy"><small>ETAPA 0'+(round+1)+'</small><b>'+name+'</b><span>'+ (track.lengthMeters/1000).toFixed(1).replace('.',',')+' km · '+track.light.name+(track.tunnel?' · Túnel':track.feature?' · '+track.feature:'')+' · 3 voltas</span></div></button>';
+    return '<button class="circuit-card" data-circuit="'+index+'" style="--region:'+gp.color+'"><div class="circuit-map">'+circuitMapSvg(index)+'</div><div class="circuit-copy"><small>ETAPA 0'+(round+1)+'</small><b>'+name+'</b><span>'+ (track.lengthMeters/1000).toFixed(1).replace('.',',')+' km · '+track.light.name+(track.crossings.length?' · Voo obrigatório ×'+track.crossings.length:track.tunnel?' · Túnel':track.feature?' · '+track.feature:'')+' · 3 voltas</span></div></button>';
   }).join('');
   return topline+'<main class="panel content-panel championship-panel"><div class="eyebrow">CORRIDA SOLO　 /　 '+gp.region.toUpperCase()+'</div><h1>'+gp.name+'</h1><p class="panel-lede">Escolha um circuito para correr.</p><div class="circuit-grid">'+cards+'</div>'+back('return-gp','TROCAR REGIÃO')+'</main>';
 }

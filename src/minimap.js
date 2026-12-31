@@ -1,3 +1,4 @@
+import {airTarget} from './air-crossing.js';
 import {TAU} from './circuits.js';
 import {ROAD_HALF} from './road.js';
 
@@ -80,7 +81,7 @@ export function createMinimap(canvas,track,fork){
     ctx.fillStyle=color;ctx.fill();
   };
   let markers=[];
-  function draw(player,racers,road,gate){
+  function draw(player,racers,road,gate,time=0){
     const v=mapView(track,road,player);
     ctx.setTransform(density,0,0,density,canvas.width/2,canvas.height/2);
     ctx.clearRect(-radius,-radius,radius*2,radius*2);
@@ -111,6 +112,15 @@ export function createMinimap(canvas,track,fork){
     }
     if(!player.free)stroke(guidance,'#ffcd5940',6/v.scale);
     if(!player.free)stroke(guidance,'#ffdc82',1.9/v.scale);
+    for(const gap of track.crossings||[]){
+      const air=new Path2D();
+      for(let d=gap.start;d<gap.end;d+=2){
+        const p=track.sample(track.phaseForUnits(d));
+        if(d===gap.start)air.moveTo(p.x,p.z);else air.lineTo(p.x,p.z);
+      }
+      stroke(air,'#060d20',ROAD_HALF*2);
+      ctx.setLineDash([4/v.scale,3/v.scale]);stroke(air,'#51f7ff',3/v.scale);ctx.setLineDash([]);
+    }
     const f=route.finish;
     if(v.project(f).visible){
       ctx.translate(f.x,f.z);ctx.rotate(-f.yaw);
@@ -120,6 +130,15 @@ export function createMinimap(canvas,track,fork){
       }
     }
     ctx.restore();
+    for(const route of track.crossings||[]){
+      for(const ring of route.rings){
+        const mark=v.project(airTarget(ring,time));
+        if(mark.visible)dot(mark.x,mark.y,3.6,ring.moving?'#ffba28':'#26eeff');
+      }
+      if(player.free&&route.gate+1===player.nextGate&&Math.hypot(player.free.x-route.exit.x,player.free.z-route.exit.z)<70){
+        gate={...route.exit,landing:true};
+      }
+    }
     if(gate){
       const q=v.project(gate),d=Math.hypot(q.x,q.y),k=Math.min(1,84/(d||1));
       ctx.save();ctx.translate(q.x*k,q.y*k);
@@ -130,7 +149,7 @@ export function createMinimap(canvas,track,fork){
       }else{
         dot(0,0,10,'#041533');dot(0,0,8,color);
         ctx.fillStyle='#071426';ctx.textAlign='center';ctx.font='bold 13px sans-serif';
-        ctx.fillText(gate.phase===TAU?'F':String(gate.index+1),0,4);
+        ctx.fillText(gate.phase===TAU?'F':gate.landing?'↓':gate.air?'✈':String(gate.index+1),0,4);
       }
       ctx.restore();
     }

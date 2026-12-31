@@ -1,3 +1,4 @@
+import {inGap,airTarget,ringOffset,flyAI} from '../src/air-crossing.js';
 import assert from 'node:assert/strict';
 import {createCircuit,TAU} from '../src/circuits.js';
 import {makeShortcut} from '../src/shortcut.js';
@@ -19,21 +20,35 @@ for(let i=0;i<32;i++){
   const r={laps:0,nextGate:0};
   for(let k=1;k<=2000;k++){
     const d=k*TAU/2000,p=t.sample(d);
-    r.distance=d;
-    checkPass(r,gates,t.sample(d-TAU/2000),p);
+    r.distance=d;r.flying=!!gates[r.nextGate]?.air;
+    function point(phase){
+      const ring=gates[r.nextGate]?.air?.rings[r.ring||0];
+      if(!ring)return t.sample(phase);
+      const pt=t.sample(phase,ringOffset(ring,0));pt.y+=3.4;return pt;
+    }
+    checkPass(r,gates,point(d-TAU/2000),point(d));
     assert(!r.missed,'alerta inválido '+i+' '+k);
     if(p.loop)continue;
     for(const lane of [-7,0,7]){
       const q=t.sample(d,lane);
-      assert(surface(q.x,q.z,q.y),'pista '+i+' '+k+' '+lane);
+      assert.equal(!!surface(q.x,q.z,q.y),!inGap(t,d/TAU*t.length),'pista '+i+' '+k+' '+lane);
     }
   }
   assert.equal(r.laps,1);
   const test={nextGate:0,laps:0,distance:0};
   function pass(g,x=0){
-    const p=z=>({x:g.x+z*g.sin+x*g.cos,z:g.z+z*g.cos-x*g.sin,y:g.y+20});
-    assert(!crossesGate(p(1),p(-1),g));
-    checkPass(test,gates,p(-1),p(1));
+    for(const portal of g.air?.rings??[null]){
+      const q=portal?airTarget(portal,0):g;
+      const p=z=>({x:q.x+z*q.sin+x*q.cos,z:q.z+z*q.cos-x*q.sin,y:q.y+2});
+      if(portal){
+        const before=test.nextGate;
+        test.flying=false;
+        checkPass(test,gates,p(-1),p(1));
+        assert.equal(test.nextGate,before);
+      }
+      test.flying=!!portal;
+      checkPass(test,gates,p(-1),p(1));
+    }
   }
   pass(gates[0]);pass(gates[1],16);pass(gates.at(-1));
   assert(test.missed&&test.laps===0&&test.nextGate===1);
