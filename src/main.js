@@ -1,7 +1,7 @@
 import {targetGate,chargeApproach,flyAI,airCue,approachGap,laneDistance,resetAirRun} from './air-crossing.js';
 import {activate,nearest,rare,timers,traps,trapHit,tickPowers} from './powers.js';
 import {createChaseCamera} from './chase-camera.js';
-import {KO_TIME,returnToRace,tickProtection,canTarget} from './knockout.js';
+import {KO_TIME,returnToRace,tickProtection,canTarget,heavyCollision} from './knockout.js';
 import {jump,gravity,touchDown,releaseSuspension,mass} from './impacts.js';
 import {classify,showStandings,points} from './cup.js';
 import {previewSeconds,mountPreview,previewCamera,victoryLap} from './cinematic.js';
@@ -272,6 +272,7 @@ function placeRacer(r){
 }
 function ejectRacer(r,side=1,missile=false){
   if(r.ejected||r.finished||(missile?(r.ghost||r.shield>0):!r.free))return false;
+  r.heavyKO=heavyCollision(r,missile,S.time);
   r.falling=!missile;
   r.ghost=false;r.recovery=0;r.shield=0;
   for(const key of timers)r[key]=0;
@@ -291,22 +292,26 @@ function ejectRacer(r,side=1,missile=false){
   r.ejectionDriverVelocity.y=9.1;
   r.free=null;r.surfaceV=null;
   r.speed=0; r.pushSpeed=0; r.steerSpeed=0; r.drifting=false; r.driftTime=0; r.trickTimer=0;
-  r.grounded=false;r.group.userData.driver.visible=r.falling;r.group.userData.ejectedSprite.visible=true;
+  r.grounded=false;r.group.userData.driver.visible=r.falling;r.group.userData.ejectedSprite.visible=!r.falling;
+  if(r.heavyKO)r.group.visible=false;
   if(!r.ai)tell(r,missile?'NOCAUTE POR MÍSSIL!':'FORA DA PISTA!',KO_TIME);
   return true;
 }
 function updateEjection(r,dt){
-  r.ejectionTimer-=dt;r.ejectionSpin+=dt*10;r.ejectionKartVelocity.y-=18*dt;r.ejectionDriverVelocity.y-=19*dt;
-  for(const v of [r.ejectionKartVelocity,r.ejectionDriverVelocity]){v.x*=Math.pow(.985,dt*60);v.z*=Math.pow(.985,dt*60)}
-  r.ejectionKartPosition.addScaledVector(r.ejectionKartVelocity,dt);r.ejectionDriverPosition.addScaledVector(r.ejectionDriverVelocity,dt);
-  const terrain=trackWorld.ground(r.ejectionKartPosition.x,r.ejectionKartPosition.z)+.08;
-  const impactY=r.falling?terrain:Math.max(terrain,r.ejectionGround);
-  if(r.ejectionKartPosition.y<impactY){
-    r.ejectionKartPosition.y=impactY;
-    r.ejectionKartVelocity.multiplyScalar(.54);
-    r.ejectionKartVelocity.y=Math.abs(r.ejectionKartVelocity.y)*.45;
+  r.ejectionTimer-=dt;
+  if(!r.heavyKO){
+    r.ejectionSpin+=dt*10;r.ejectionKartVelocity.y-=18*dt;r.ejectionDriverVelocity.y-=19*dt;
+    for(const v of [r.ejectionKartVelocity,r.ejectionDriverVelocity]){v.x*=Math.pow(.985,dt*60);v.z*=Math.pow(.985,dt*60)}
+    r.ejectionKartPosition.addScaledVector(r.ejectionKartVelocity,dt);r.ejectionDriverPosition.addScaledVector(r.ejectionDriverVelocity,dt);
+    const terrain=trackWorld.ground(r.ejectionKartPosition.x,r.ejectionKartPosition.z)+.08;
+    const impactY=r.falling?terrain:Math.max(terrain,r.ejectionGround);
+    if(r.ejectionKartPosition.y<impactY){
+      r.ejectionKartPosition.y=impactY;
+      r.ejectionKartVelocity.multiplyScalar(.54);
+      r.ejectionKartVelocity.y=Math.abs(r.ejectionKartVelocity.y)*.45;
+    }
+    r.ejectionDriverPosition.y=Math.max(r.ejectionGround+.25,r.ejectionDriverPosition.y);
   }
-  r.ejectionDriverPosition.y=Math.max(r.ejectionGround+.25,r.ejectionDriverPosition.y);
   if (r.ejectionTimer <= 0) {
     const failed=approachGap(currentTrack,r);
     if(failed&&r.nextGate>=failed.gate&&r.nextGate<=failed.gate+1&&laneDistance(currentTrack,r)<failed.end+12){
@@ -1060,6 +1065,7 @@ function kartImpact(rear,front,lateral,closing){
 
   front.knockTime=Math.min(.86,.35+force*.11);
   front.knockSource=rear;
+  front.hardRamUntil=force>=3.5?S.time+2:0;
   front.pushSpeed=side*Math.min(18,3.4+force*3.2);
   front.drifting=false;front.driftTime=0;front.turnRate=0;
   powerFX.burst(b,'impact',front);

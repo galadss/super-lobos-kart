@@ -29,7 +29,7 @@ export function racingDetail(scene,group,tint){
   proxy.visible=shadow.visible=false;
   scene.add(proxy,shadow);
   return function update(r,camera,low){
-    if(r&&blinkOff(r)){
+    if(r&&(blinkOff(r)||(r.ejected&&r.heavyKO))){
       group.visible=proxy.visible=shadow.visible=false;
       return;
     }

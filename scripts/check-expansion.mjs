@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {returnToRace,tickProtection,canTarget,blinkOff} from '../src/knockout.js';
+import {heavyCollision,returnToRace,tickProtection,canTarget,blinkOff} from '../src/knockout.js';
 import {resolveKartContacts} from '../src/kart-contacts.js';
 import assert from 'node:assert/strict';
 import {Group} from 'three';
@@ -121,6 +121,18 @@ tickProtection(victim,.3);assert(blinkOff(victim));
 tickProtection(victim,2.699);assert(!canTarget(victim));
 tickProtection(victim,.001);sync();
 assert(canTarget(victim)&&canTarget(remote)&&!blinkOff(remote));
+assert(!heavyCollision({speed:5.99,verticalVelocity:-10},false,0));
+assert(!heavyCollision({speed:10,verticalVelocity:-40},true,0));
+assert(heavyCollision({speed:6},false,0));
+assert(heavyCollision({speed:1,verticalVelocity:-23},false,0));
+assert(heavyCollision({speed:1,knockSource:other,hardRamUntil:5},false,4));
+assert(!heavyCollision({speed:1,knockSource:other,hardRamUntil:5},false,6));
+victim.heavyKO=victim.ejected=true;
+sync();sync();
+assert(remote.heavyKO&&!remote.group.visible);
+assert.deepEqual(events,['ko','ko']);
+returnToRace(victim,{yaw:0},10);sync();
+assert(!remote.heavyKO&&remote.group.visible&&remote.ghost);
 let loops=0;
 for(let i=0;i<32;i++){
   const track=createCircuit(i);

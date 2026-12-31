@@ -140,39 +140,48 @@ export function createPowerFX(scene) {
   const shards = batch(part(new THREE.OctahedronGeometry(1), '#ffffff'), light, 12 * 18);
   const pose = new THREE.Object3D();
   const bursts = [];
-  // Eight original frames, 384 x 528. Each driver has an independent playback
-  // cursor but all sprites share one texture source.
-  const atlas=new THREE.TextureLoader().load('/ko.webp');
-  atlas.colorSpace=THREE.SRGBColorSpace;
-  atlas.magFilter=THREE.NearestFilter;
-  atlas.repeat.set(.25,.5);
+  // Share the image source across racers but keep playback offsets independent.
+  const loader=new THREE.TextureLoader();
+  function sheet(url){
+    const map=loader.load(url);
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.magFilter=THREE.NearestFilter;
+    map.repeat.set(.25,.5);
+    return map;
+  }
+  const normalKO=sheet('/ko.webp'),heavyKO=sheet('/ko-heavy.webp');
   const explosions=new Map();
-  function explode(position,index){
-    let sprite=explosions.get(index);
+  function explode(position,racer){
+    const heavy=!!racer.heavyKO;
+    const key=racer.index+(heavy?9:0);
+    let sprite=explosions.get(key);
     if(!sprite){
-      const map=atlas.clone();
+      const map=(heavy?heavyKO:normalKO).clone();
       sprite=new THREE.Sprite(new THREE.SpriteMaterial({map,depthWrite:false,toneMapped:false}));
       sprite.renderOrder=5;
-      sprite.name='KO';
+      sprite.name=heavy?'KO-heavy':'KO';
+      sprite.userData.heavy=heavy;
       scene.add(sprite);
-      explosions.set(index,sprite);
+      explosions.set(key,sprite);
     }
     sprite.position.copy(position);
-    sprite.position.y+=1.35;
+    sprite.position.y+=heavy?2.36:1.35;
     sprite.visible=true;
     sprite.userData.age=0;
+    sprite.userData.racer=racer;
   }
   function updateExplosions(dt){
     for(const sprite of explosions.values()){
       if(!sprite.visible)continue;
-      const age=sprite.userData.age;
+      const {age,heavy,racer}=sprite.userData;
+      const duration=heavy?1.44:1.28;
       sprite.userData.age+=dt;
-      if(age>=1.28){sprite.visible=false;continue}
-      const frame=Math.floor(age*6.25);
+      if(age>=duration||!racer.ejected){sprite.visible=false;continue}
+      const frame=Math.min(7,Math.floor(age*8/duration));
       sprite.material.map.offset.set((frame%4)/4,frame<4?.5:0);
-      sprite.material.opacity=Math.min(1,(1.28-age)/.22);
-      const size=6.1+age*.6;
-      sprite.scale.set(size,size*528/384,1);
+      sprite.material.opacity=Math.min(1,(duration-age)/(heavy?.15:.22));
+      const size=heavy?5.95:6.1+age*.6;
+      sprite.scale.set(size,size*(heavy?400/448:528/384),1);
     }
   }
   const colors = {
@@ -191,7 +200,7 @@ export function createPowerFX(scene) {
   }
 
   function burst(position, type, anchor) {
-    if(type==='ko'){explode(position,anchor.index);return}
+    if(type==='ko'){explode(position,anchor);return}
     if (bursts.length >= 12) bursts.shift();
     bursts.push({
       center:new THREE.Vector3().copy(position), anchor, age:0,

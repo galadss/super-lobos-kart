@@ -1,8 +1,16 @@
 export const KO_TIME=1.65;
 export const PROTECTION=3;
 
+// Only change the effect of an existing collision KO. A hard ram can
+// throw a slow victim over the edge, so retain the initiating impact.
+export function heavyCollision(r,missile,time){
+  return !missile && (r.speed>=6 || r.verticalVelocity<=-22 ||
+    (!!r.knockSource && r.hardRamUntil>time));
+}
+
 export function returnToRace(r,road,speedScale){
   r.falling=r.ejected=false;
+  r.heavyKO=false;r.hardRamUntil=0;
   r.speed=r.max*.43;
   r.recovery=PROTECTION;
   r.ghost=true;
