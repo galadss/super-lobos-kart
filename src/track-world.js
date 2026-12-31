@@ -34,7 +34,7 @@ function material(color,emissive=0) {
 // The fork shares the main road's banked cross sections. Only the exposed
 // part of the second strip is paved, so the merge has no coplanar faces.
 function pavement(parent,track,shortcut,{road,edge,light,dark}) {
-  const H=ROAD_HALF, shoulder=2, layers=new Map();
+  const H=ROAD_HALF, shoulder=2, layers=new Map(), shell=[];
   const count=Math.ceil(track.length/3)*2,uv=[];
   function section(i) {
     const phase=i/count*TAU,p=track.sample(phase);
@@ -57,6 +57,12 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
       vertex(positions,b,nextRight,y1);
       if(mat===road)uv.push(left,a.d,a.t,nextLeft,b.d,b.t,right,a.d,a.t,nextRight,b.d,b.t);
       indices.push(n,n+1,n+2,n+2,n+1,n+3);
+      if(mat===dark){
+        for(const j of [0,1,2,2,1,3]){
+          const k=(n+j)*3;
+          shell.push(positions[k],positions[k+1],positions[k+2]);
+        }
+      }
     }
     function border(side,offsetA,offsetB,width=shoulder){
       const band=(l,r,y0,y1=y0,mat=dark)=>strip(mat,
@@ -64,17 +70,31 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
         offsetB+side*(H+l),offsetB+side*(H+r));
       band(0,.62,.025,-.015);
       band(.62,width,-.015,-3.5);
+      band(width,0,-3.5,-3.5);
       band(-.22,-.09,.045,.045,light);
       band(.02,.43,.055,.055,curb);
     }
     if(inGap(track,(a.d+b.d)/2)){a=b;continue}
+    // Cap the exposed cut faces at both ends of an aerial traversal.
+    for(const [p,offset] of [[a,-.5],[b,.5]]){
+      if(!inGap(track,p.d+offset*track.length/count))continue;
+      const corners=[[-H,.025],[H,.025],[-H,-3.5],[H,-3.5]];
+      if(!layers.has(dark))layers.set(dark,{positions:[],indices:[]});
+      const {positions,indices}=layers.get(dark);
+      for(const j of [0,1,2,2,1,3]){
+        indices.push(positions.length/3);
+        vertex(positions,p,...corners[j]);vertex(shell,p,...corners[j]);
+      }
+    }
     strip(road,-H,H);
+    strip(dark,-H,H,-3.5);
     border(1,0,0);
     border(-1,a.shift,b.shift);
     if(a.shift<0||b.shift<0){
       // Trim the inside edge against the main road until the fork opens.
       const rightA=Math.min(-H,a.shift+H),rightB=Math.min(-H,b.shift+H);
       strip(road,a.shift-H,rightA,.025,.025,b.shift-H,rightB);
+      strip(dark,a.shift-H,rightA,-3.5,-3.5,b.shift-H,rightB);
       const gap=Math.min(-a.shift,-b.shift)-2*H;
       if(gap>1.4){
         const width=Math.min(shoulder,gap/2);
@@ -93,7 +113,7 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.computeVertexNormals();
     if(mat===road)geometry.setAttribute('laneUV',new THREE.Float32BufferAttribute(uv,3));
-    if(mat===road)sweep=roadSweep(track,shortcut,geometry);
+    if(mat===road)sweep=roadSweep(track,shortcut,geometry,shell);
     tileSurface(parent,geometry,mat);
   }
   return sweep;

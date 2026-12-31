@@ -130,7 +130,7 @@ for(const d of [.12,.34,.54,.75,.81]){
   const start={...p,y:p.y+14},end={...p,y:p.y-14};
   const hit=world.sweep(start,end);
   assert(hit&&Math.abs(hit.y-p.y)<.35);
-  assert(!world.sweep(end,start));
+  assert.equal(world.sweep(end,start)?.kind,'shell');
   // Both endpoints are outside the ribbon, but the segment crosses it.
   const left=track.sample(phase,14),right=track.sample(phase,-14);
   const r={...make(),distance:phase,lane:0,grounded:false,free:{...left,y:p.y+14},

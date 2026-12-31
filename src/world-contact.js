@@ -69,7 +69,7 @@ export function solids(root){
 
 // Continuous tyre contact. Use the very same triangles and longitudinal
 // coordinates as the renderer, even where the two branches meet.
-export function roadSweep(track,fork,geometry){
+export function roadSweep(track,fork,geometry,shell=[]){
   const {position,laneUV}=geometry.attributes,indices=geometry.index.array;
   const grid=new Map(),tri=new T.Triangle(),box=new T.Box3();
   function read(i){
@@ -82,23 +82,74 @@ export function roadSweep(track,fork,geometry){
     insert(grid,i,box.min.x-.01,box.min.z-.01,box.max.x+.01,box.max.z+.01);
   }
   const ray=new T.Ray(),contact=new T.Vector3(),weights=new T.Vector3();
-  return (from,to)=>{
+  const walls=new Map(),wall=new T.Triangle(),normal=new T.Vector3();
+  for(let i=0;i<shell.length;i+=9){
+    wall.a.fromArray(shell,i);wall.b.fromArray(shell,i+3);wall.c.fromArray(shell,i+6);
+    box.setFromPoints([wall.a,wall.b,wall.c]);
+    insert(walls,i,box.min.x-1.3,box.min.z-1.3,box.max.x+1.3,box.max.z+1.3);
+  }
+  // Sweep the chassis against the actual shoulders and underside. Intersect
+  // time intervals along the 13 separating axes of a moving box and triangle.
+  const origin=new T.Vector3(),delta=new T.Vector3(),axis=new T.Vector3(),edge=new T.Vector3();
+  const axes=[new T.Vector3(1,0,0),new T.Vector3(0,1,0),new T.Vector3(0,0,1)];
+  function block(from,to){
+    origin.set(from.x,from.y+1.07,from.z);
+    delta.subVectors(to,from);
+    let result=null,first=1;
+    const points=[wall.a,wall.b,wall.c];
+    let enter,exit;
+    function overlap(v){
+      const radius=1.16*(Math.abs(v.x)+Math.abs(v.z))+.99*Math.abs(v.y);
+      const a=v.dot(wall.a),b=v.dot(wall.b),c=v.dot(wall.c),o=v.dot(origin);
+      const lo=Math.min(a,b,c)-o-radius,hi=Math.max(a,b,c)-o+radius,d=v.dot(delta);
+      if(Math.abs(d)<1e-10)return lo<=0&&hi>=0;
+      const t=(d>0?lo:hi)/d;
+      if(t>enter){enter=t;normal.copy(v).normalize().multiplyScalar(d>0?-1:1)}
+      exit=Math.min(exit,(d>0?hi:lo)/d);
+      return enter<=exit;
+    }
+    for(let x=Math.floor(Math.min(from.x,to.x)/cell);x<=Math.floor(Math.max(from.x,to.x)/cell);x++)
+    for(let z=Math.floor(Math.min(from.z,to.z)/cell);z<=Math.floor(Math.max(from.z,to.z)/cell);z++){
+      next:for(const i of walls.get(x*65536+z)||[]){
+        wall.a.fromArray(shell,i);wall.b.fromArray(shell,i+3);wall.c.fromArray(shell,i+6);
+        enter=-Infinity;exit=first;
+        for(const v of axes)if(!overlap(v))continue next;
+        if(!overlap(wall.getNormal(axis)))continue;
+        for(let j=0;j<3;j++){
+          edge.subVectors(points[j],points[(j+1)%3]);
+          for(const v of axes)if(!overlap(axis.crossVectors(edge,v)))continue next;
+        }
+        if(enter<0||enter>first)continue;
+        first=enter;
+        result={kind:'shell',t:enter,normal:normal.clone()};
+      }
+    }
+    return result;
+  }
+  return (from,to,body=true)=>{
     ray.origin.set(from.x,from.y+.025,from.z);
     ray.direction.set(to.x-from.x,to.y-from.y,to.z-from.z);
     const length=ray.direction.length();
     if(length<1e-8)return null;
     ray.direction.divideScalar(length);
-    let first=length+.00001,result=null;
+    let result=body?block(from,to):null,first=result?result.t*length:length+.00001;
     for(let x=Math.floor(Math.min(from.x,to.x)/cell);x<=Math.floor(Math.max(from.x,to.x)/cell);x++)
     for(let z=Math.floor(Math.min(from.z,to.z)/cell);z<=Math.floor(Math.max(from.z,to.z)/cell);z++){
       const list=grid.get(x*65536+z);
       if(!list)continue;
       for(const i of list){
         read(i);
-        // One-sided: rising through a bridge from below must not snap to its top.
-        if(!ray.intersectTriangle(tri.a,tri.b,tri.c,true,contact))continue;
+        // The upper face supports tyres. A hit from below blocks motion.
+        if(!ray.intersectTriangle(tri.a,tri.b,tri.c,false,contact))continue;
         const d=contact.distanceTo(ray.origin);
         if(d>first||d<1e-6)continue;
+        tri.getNormal(normal);
+        if(normal.dot(ray.direction)>0){
+          if(!result||d<first-1e-5){
+            first=d;result={kind:'shell',t:d/length,normal:normal.clone().negate()};
+          }
+          continue;
+        }
         tri.getBarycoord(contact,weights);
         const interpolate=axis=>weights.x*laneUV.getComponent(indices[i],axis)+
           weights.y*laneUV.getComponent(indices[i+1],axis)+weights.z*laneUV.getComponent(indices[i+2],axis);
@@ -106,7 +157,7 @@ export function roadSweep(track,fork,geometry){
         const shift=fork.offset((phase-fork.entry)/(fork.exit-fork.entry));
         const shortcut=shift<0&&u<shift/2;
         first=d;
-        result={phase,shortcut,lane:shortcut?u-shift:u,y:contact.y-.025};
+        result={kind:'road',t:d/length,normal:normal.clone(),phase,shortcut,lane:shortcut?u-shift:u,y:contact.y-.025};
       }
     }
     return result;

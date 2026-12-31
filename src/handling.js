@@ -191,6 +191,8 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
       surface=world.surface(next.x,next.z,next.y);
     }
   }
+  // Don't transfer to an unrelated deck when two roads overlap vertically.
+  if(!airborne&&surface&&Math.abs(surface.y-prev.y)>.28+Math.hypot(dx,dz)*(1.8+Math.abs(here.grade||0)))surface=null;
   const slope=surface?(surface.y-prev.y)/dt:0;
   const crest=!hit&&r.scrape<=0&&!airborne&&surface&&r.surfaceV!=null&&r.surfaceV-slope>Math.max(.55,34*dt);
   if(crest||(!surface&&!airborne)){
@@ -200,11 +202,25 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
   }
   // Sweep the entire displacement before accepting the end point. The
   // fallback handles sub-pixel seams between analytical and rendered heights.
-  const crossing=airborne&&world.sweep?.(prev,next);
+  const origin=r.free?prev:{...prev,y:prev.y+Math.max(.035,r.jumpY||0)};
+  const crossing=(airborne||crest||!surface)&&world.sweep?.(origin,next);
+  if(crossing?.kind==='shell'){
+    const {normal:n,t}=crossing;
+    // Move only up to the first impact, keep the tangential velocity.
+    for(const k of ['x','y','z'])next[k]=origin[k]+(next[k]-origin[k])*t+n[k]*.003;
+    const into=Math.min(0,(dx*n.x+dz*n.z)/dt+r.verticalVelocity*n.y);
+    r.verticalVelocity-=1.12*into*n.y;
+    r.speed=Math.max(0,r.speed+into*(Math.sin(r.travel)*n.x+Math.cos(r.travel)*n.z)/scale);
+    r.pushSpeed=0;r.scrape=.12;
+    if(n.y<-.25)r.flying=false;
+    r.free=next;r.grounded=false;r.jumpY=.01;
+    return 0;
+  }
   if(crossing)surface=crossing;
-  const landed=crossing||(surface&&prev.y>=surface.y-Math.max(.12,step*1.5)&&next.y<=surface.y+.008&&
-    (r.verticalVelocity<=0||prev.y>surface.y));
-  if(surface&&!crest&&(!airborne||landed)){
+  const before=airborne&&!crossing&&surface?world.surface(prev.x,prev.z,prev.y):null;
+  const landed=crossing||(surface&&next.y<=surface.y+.008&&
+    prev.y>=(before?.y??surface.y)-.035&&next.y-surface.y<=prev.y-(before?.y??surface.y));
+  if(surface&&(!crest||crossing)&&(!airborne||landed)){
     const delta=angleDelta(surface.phase,r.distance);
     r.distance+=delta;
     if(r.free)r.previousDistance=r.distance;
@@ -215,7 +231,8 @@ export function advanceHuman(r,track,pointAt,dt,scale,world){
     if(airborne){
       const along=r.travel-road.yaw;
       const grade=road.grade||0,bank=road.bank||0;
-      const rise=r.speed*scale*(grade*Math.cos(along)+bank*Math.sin(along));
+      const n=crossing?.normal;
+      const rise=n&&n.y>.18?-(dx*n.x+dz*n.z)/(dt*n.y):r.speed*scale*(grade*Math.cos(along)+bank*Math.sin(along));
       r.surfaceV=rise;
       touchDown(r,road.loop?0:(rise-r.verticalVelocity)/Math.hypot(1,grade,bank));
     }else r.grounded=true;
