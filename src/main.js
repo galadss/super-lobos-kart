@@ -46,6 +46,7 @@ import './mobile.css';
 import {tune,preset} from './parts.js';
 import {makeGarage} from './garage.js';
 import {fitKit,deployWings,rollTyres} from './kart-kit.js';
+import {immersion,submerge} from './submarine.js';
 import {resolveCrates,animateCrate,refill,stealBoxes,cargoRenderer} from './pickups.js';
 import {updateFlight} from './flight.js';
 import {drawTurnGuide} from './turn-guide.js';
@@ -258,9 +259,11 @@ function placeRacer(r){
     thrown.rotation.set(r.ejectionSpin*.6,p.yaw+r.ejectionSpin,r.ejectionSpin*.9);return;
   }
   const p=racerPoint(r),pitch=p.pitch??Math.atan(p.grade);
+  const submerged=immersion(currentTrack,r.distance,p.y+r.jumpY);
+  submerge(r.group,submerged);
   r.aimYaw=r.travel??p.yaw+r.heading;
   r.aimPitch=pitch;
-  const lift=.08+r.jumpY;
+  const lift=.08+r.jumpY+submerged*(.12+.046*Math.sin(S.time*4+r.index));
   r.group.position.set(p.x-lift*Math.sin(p.yaw)*Math.sin(pitch),p.y+lift*Math.cos(pitch),p.z-lift*Math.cos(p.yaw)*Math.sin(pitch));
   const yaw=p.yaw+r.heading+r.slideYaw+r.spin;
   r.group.rotation.set(-pitch,p.yaw,Math.atan(p.bank||0),'YXZ');
@@ -1347,7 +1350,13 @@ function updateRace(dt,pad){
   if(done)renderResults();
 }
 function setText(s,v){const e=document.querySelector(s);if(e&&e.textContent!==v)e.textContent=v}
+const oceanFog=new THREE.Color('#054466');
 function updateCamera(dt){
+  if(currentTrack.dives.length){
+    const amount=S.view==='race'?S.racers[S.selected].group.userData.immersion||0:0;
+    scene.fog.color.set(currentTrack.light.fog).lerp(oceanFog,amount);
+    scene.fog.density=mix(currentTrack.light.dark?.0062:.0051,.017,amount);
+  }
   const overlay=ui.querySelector('.track-preview');
   if(S.countdown<=3)overlay?.remove();
   if(S.view==='results'&&S.parade){

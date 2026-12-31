@@ -66,7 +66,8 @@ export function shapeCircuit(track){
     loop.entry=phase(loop.start);loop.exit=phase(loop.end);
     for(const gap of [51,18])pads.push(phase(loop.start-gap));
   }
-  track.tubes=[6,22,23].includes(i)?[[.077,.256],...(i===23?[[.55,.825]]:[])]:[];
+  track.tubes=[22,23].includes(i)?[[.077,.256]]:[];
+  track.dives=i===6?[[.077,.256,-7]]:i===23?[[.55,.825,-5]]:[];
   if(!loops.length)return;
   // One full turn with 24 units between entry and exit lanes. A smooth
   // lateral sweep keeps both limbs of the loop clear at the crossing.

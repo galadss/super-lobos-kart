@@ -9,6 +9,7 @@ import {tune,validKit,abilities,attributes,partNames} from '../src/parts.js';
 import {updateFlight} from '../src/flight.js';
 import {resolveCrates,refill,stealBoxes} from '../src/pickups.js';
 import {createCircuit,TAU} from '../src/circuits.js';
+import {immersion,submerge} from '../src/submarine.js';
 import {safePhases} from '../src/coaster.js';
 import {packRace,readRace} from '../src/network.js';
 
@@ -39,6 +40,16 @@ for(let k=0;k<4;k++){
   assert.equal(geometries.size,10);assert.equal(stats.size,10);
 }
 assert.equal(kart.children.length,9);
+const dive=createCircuit(23);
+assert.equal(immersion(dive,.68*TAU,-30),1);
+assert.equal(immersion(dive,.68*TAU,10),0);
+assert.equal(immersion(dive,.15*TAU,-30),0);
+assert.equal(immersion(createCircuit(20),0,0),1);
+submerge(kart,1);
+assert(kart.userData.capsule.visible);
+for(const tyre of kart.userData.tyres)assert(Math.abs(tyre.rotation.z)===Math.PI/2);
+submerge(kart,0);
+assert(!kart.userData.capsule.visible&&kart.userData.tyres.every(t=>t.rotation.z===0&&t.position.x===t.userData.axleX));
 deployWings(kart,1);
 assert(kart.userData.wings.every(m=>m.scale.x>=1));
 

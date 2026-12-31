@@ -275,6 +275,7 @@ function placeObstacle(parent,spec,p) {
   parent.add(model);
 }
 function decorate(parent,track,{height,clear},random) {
+  const aquatic=[...track.tubes,...track.dives];
   // Reuse the same mesh buffers through instancing, including for repeated scenery.
   const groups=new Map(),themeIndex=track.gpIndex;
   const add=(id,x,y,z,yaw,scale)=>{
@@ -286,7 +287,7 @@ function decorate(parent,track,{height,clear},random) {
   for(let i=0;i<count;i++){
     const phase=(i+.35+random()*.3)/count*TAU,side=i%2?1:-1;
     const distance=side*(ROAD_HALF+6+random()*28),p=track.sample(phase,distance);
-    if(track.tubes.some(([a,b])=>phase>=a*TAU&&phase<=b*TAU))continue;
+    if(aquatic.some(([a,b])=>phase>=a*TAU&&phase<=b*TAU))continue;
     const id=themeIndex*10+(i%10),scale=.75+random()*.7;
     const yaw=random()*TAU;
     if(clear(p,3.8*scale))add(id,p.x,height(p.x,p.z)-.08,p.z,yaw,scale);
@@ -294,7 +295,7 @@ function decorate(parent,track,{height,clear},random) {
   const natural=[1,11,21,31,41,51,67,71][themeIndex];
   for(let i=0;i<Math.floor(track.length/9);i++){
     const phase=random()*TAU,p=track.sample(phase,(random()<.5?-1:1)*(25+random()*40));
-    if(track.tubes.some(([a,b])=>phase>=a*TAU&&phase<=b*TAU))continue;
+    if(aquatic.some(([a,b])=>phase>=a*TAU&&phase<=b*TAU))continue;
     const yaw=random()*TAU,scale=.8+random()*1.15;
     if(clear(p,3.8*scale))add(natural,p.x,height(p.x,p.z)-.15,p.z,yaw,scale);
   }

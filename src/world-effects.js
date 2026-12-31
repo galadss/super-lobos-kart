@@ -64,12 +64,20 @@ function ribbons(root,track){
       quad(i%5?'water':'wave',roof(i,-55),roof(i,55),roof(i+1,-55),roof(i+1,55));
     }
   }
+  for(const [from,to,level] of track.dives){
+    const n=Math.ceil((to-from)*track.length/6);
+    const bank=(i,x)=>{
+      const p=track.sample((from+(to-from)*i/n)*tau,x);
+      return [p.x,level+.09*Math.sin(i*1.7),p.z];
+    };
+    for(let i=0;i<n;i++)quad(i%6?'lake':'foam',bank(i,-47),bank(i,47),bank(i+1,-47),bank(i+1,47));
+  }
   for(const [name,vertices] of batches){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-    const liquid={glass:'#03bdf9',water:'#1282a9',wave:'#2aafc2'}[name];
+    const liquid={glass:'#03bdf9',water:'#1282a9',wave:'#2aafc2',lake:'#0ea6c4',foam:'#63e6fa'}[name];
     const mat=new T.MeshBasicMaterial({color:liquid||name,side:T.DoubleSide,toneMapped:false,
-      transparent:!!liquid,opacity:name==='glass'?.19:.81,depthWrite:!liquid});
+      transparent:!!liquid,opacity:name==='glass'?.19:name==='lake'||name==='foam'?.46:.81,depthWrite:!liquid});
     const panel=mesh(root,geo,mat);
     if(['glass','#54fff7','#164364','#3bfff6','#427d9a'].includes(name))panel.userData.solid='roof';
     if(name==='#153160')panel.userData.solid='rail';
@@ -99,8 +107,8 @@ function scatter(root){
 }
 function aquatic(track,random,add){
   const deep=track.biome==='deep';
-  const ranges=deep?[[0,1]]:track.tubes;
-  for(const [start,end] of ranges){
+  const ranges=deep?[[0,1]]:[...track.tubes,...track.dives];
+  for(const [start,end,level] of ranges){
     const count=Math.floor((end-start)*track.length/16);
     for(let j=0;j<count;j++){
       const u=start+(end-start)*(j+random())/count;
@@ -108,6 +116,7 @@ function aquatic(track,random,add){
       const p=track.sample(u*tau,side*(16+random()*12));
       if(p.loop)continue;
       const {x,y,z,yaw}=p;
+      if(level!=null&&y>level-10)continue;
       if(side<0&&u>.29&&u<.4)continue;
       const base=deep?Math.min(y-9,-9):y-3;
       const high=5+random()*10;
@@ -184,7 +193,7 @@ export function buildEffects(root,track,land,random){
   if(track.biome==='space'){
     root.add(horizon);cosmos(root,track,random,add,horizon);
   }
-  if(track.biome==='deep'||track.tubes.length)aquatic(track,random,add);
+  if(track.biome==='deep'||track.tubes.length||track.dives.length)aquatic(track,random,add);
   if(track.theme==='mountain'||track.index===2){
     for(let i=0;i<280;i++){
       const p=track.sample(random()*tau,(i%2?1:-1)*(55+random()*70));

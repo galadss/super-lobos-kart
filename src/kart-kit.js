@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {specialBody} from './special-karts.js';
 import {editions} from './editions.js';
 import {validKit} from './parts.js';
+import {submerge} from './submarine.js';
 
 const pi=Math.PI;
 const metal=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.25,side:THREE.DoubleSide});
@@ -155,6 +156,7 @@ function wings(b,id,c){
 
 // Rebuild only changed parts. Each section is merged into a single draw call.
 export function fitKit(group,color,choices){
+  submerge(group,0);
   const kit=validKit(choices);
   const data=group.userData;
   if(!data.sections)data.sections=[];
