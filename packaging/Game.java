@@ -12,6 +12,7 @@ public class Game extends Activity {
     super.onCreate(state);
     game=new WebView(this);
     setContentView(game);
+    immersive();
     WebSettings cfg=game.getSettings();
     cfg.setMediaPlaybackRequiresUserGesture(false);
     cfg.setJavaScriptEnabled(true);
@@ -41,9 +42,12 @@ public class Game extends Activity {
   }
   @Override public void onWindowFocusChanged(boolean focused){
     super.onWindowFocusChanged(focused);
-    if(focused)getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    if(focused)immersive();
+  }
+  private void immersive(){
+    getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
   }
   @Override protected void onPause(){game.onPause();super.onPause();}
-  @Override protected void onResume(){super.onResume();game.onResume();}
+  @Override protected void onResume(){super.onResume();game.onResume();immersive();}
   @Override protected void onDestroy(){game.destroy();super.onDestroy();}
 }

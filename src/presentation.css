@@ -1,5 +1,4 @@
 body[data-view=home] canvas{opacity:1}
-body[data-view=opening] .fullscreen-toggle{display:none}
 #ui :is(.opening,.pit,.tuning){--ice:#45eaff;--type:'Barlow Condensed',sans-serif;position:absolute;inset:0;pointer-events:auto;color:#f4fbff;font:900 16px Nunito,sans-serif}
 #ui :is(.opening,.pit,.tuning) button{margin:0;inset:auto;position:static;width:auto;height:auto;min-width:0;min-height:0;clip-path:none;background:none;border:0;box-shadow:none;padding:0;color:inherit;transform:none;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit}
 #ui :is(.opening,.pit,.tuning) button:is(:hover,:focus-visible,.controller-focus){color:var(--ice)}
@@ -33,7 +32,7 @@ body[data-view=opening] .fullscreen-toggle{display:none}
 .final-title .racebrand{font-size:min(24vh,23vw)}
 .pit{background:linear-gradient(90deg,#020916f5,#03132bda 27%,transparent 60%),linear-gradient(#010917ac,transparent 22% 64%,#000b1add 94%);padding:3vh 5vw}
 .pit header,.pit footer,.tuning header{display:flex;align-items:center;gap:3vw;font-size:clamp(14px,1.18vw,20px);text-transform:uppercase}
-.pit header{justify-content:space-between;padding-right:52px}
+.pit header{justify-content:space-between;padding-right:0}
 .team,.tuning header{color:var(--ice);letter-spacing:.13em}
 #ui .pit .profile-badge{display:flex;align-items:center;background:#001426b0;border:1px solid #8edfff66;padding:7px 14px;border-radius:24px;font-size:inherit;text-transform:none}
 .pit section{position:absolute;top:47%;transform:translateY(-50%)}

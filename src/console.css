@@ -1,7 +1,6 @@
-body:is([data-view=home],[data-view=options],[data-view=lobby]) .fullscreen-toggle{left:auto!important;right:2vw!important;top:2vh!important;bottom:auto!important}
 body[data-view=lobby] #ui,#ui .tuning{background:linear-gradient(111deg,#010917f5,#092849ce),repeating-linear-gradient(115deg,#48aaff14 0 1px,transparent 1px 35px)}
 #ui .tuning{display:flex;flex-direction:column;padding:5vh max(5vw,(100vw - 850px)/2);font-size:clamp(16px,1.5vw,22px)}
-.tuning header{justify-content:space-between;padding-right:50px}
+.tuning header{justify-content:space-between;padding-right:0}
 #ui .tuning header button{color:white;border:1px solid #8cb4d566;padding:9px 16px;border-radius:24px;letter-spacing:0}
 .tuning nav{margin:4vh 0 2vh;display:flex;gap:6px}
 #ui .tuning nav button,#ui .net-panel button.accent{background:#103356;flex:1;color:#e4edff;padding:12px 0;text-transform:uppercase;font:italic 900 clamp(17px,3.7vh,32px) 'Barlow Condensed'}
@@ -31,7 +30,7 @@ body[data-view=lobby] #ui,#ui .tuning{background:linear-gradient(111deg,#010917f
   .tuning nav{margin:2vh 0}
   #ui .tuning nav button{padding:6px}
   #ui .net-panel{padding:12px;max-height:93dvh}
-  #ui .net-panel .net-head{padding-right:45px}
+  #ui .net-panel .net-head{padding-right:0}
   .pit footer{padding-top:1vh}
   .pit section{top:49%}
   .pit .racebrand{font-size:11vh}
@@ -69,7 +68,7 @@ body[data-view=lobby] #ui,#ui .tuning{background:linear-gradient(111deg,#010917f
 #ui .net-panel .net-setup section button{padding-inline:10px}
 @media(orientation:portrait){
   #ui .net-panel .net-setup{display:grid;grid-template-columns:1fr;gap:10px}
-  #ui .net-panel .net-head{padding-right:30px}
+  #ui .net-panel .net-head{padding-right:0}
   #ui .net-panel .net-tabs button{font-size:16px}
   #ui .tuning section button b{white-space:normal;text-align:right}
   #ui .tuning nav button{font-size:clamp(15px,4.55vw,23px)}

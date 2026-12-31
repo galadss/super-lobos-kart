@@ -62,6 +62,11 @@ export function presentation(env){
       if(carry>=(S.settings.reduced?1:1/30)){film.draw(S.settings.reduced?0:clock,carry,true);carry=0}
     }
   }
+  function refreshDisplay(){
+    const label=ui.querySelector('[data-fullscreen] b');
+    if(label)label.textContent=document.fullscreenElement?'Sim　›':'Não　›';
+  }
+  document.addEventListener('fullscreenchange',refreshDisplay);
   function options(section=0){
     tab=section;S.focus=tab+1;setView('options');
     ui.innerHTML='<main class="tuning"><header>LOBOS BRANCOS　 /　 OPÇÕES <button class="pit-link" data-action="back-options">← Voltar</button></header><nav>'+['Áudio','Vídeo','Controle','Acesso'].map((v,i)=>'<button class="pit-link '+(i===tab?'active':'')+'" data-tab="'+i+'">'+v+'</button>').join('')+'</nav><section></section></main>';
@@ -72,6 +77,18 @@ export function presentation(env){
       {deadzone:'Zona morta do analógico',sensitivity:'Sensibilidade da direção'},
       {large:'Texto maior',reduced:'Reduzir movimento do menu',autoIntro:'Abertura ao iniciar'}
     ][tab];
+    if(tab===1&&location.hostname!=='appassets.androidplatform.net'&&document.fullscreenEnabled){
+      const b=document.createElement('button');
+      b.className='pit-link';b.dataset.fullscreen='';
+      b.innerHTML='Tela cheia<b></b>';
+      b.onclick=async()=>{
+        try{
+          if(document.fullscreenElement)await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        }catch{b.querySelector('b').textContent='Indisponível'}
+      };
+      ui.querySelector('section').append(b);refreshDisplay();
+    }
     for(const [key,label] of Object.entries(rows)){
       const b=document.createElement('button');
       b.className='pit-link';
