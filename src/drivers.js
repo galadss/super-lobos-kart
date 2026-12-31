@@ -68,9 +68,9 @@ export function driverSelection(selected,trackName,edition,unlocked) {
   </div>
   <main class="panel content-panel driver-panel">
     <div class="eyebrow">${trackName.toUpperCase()}　 /　 PILOTO</div>
-    <h1>${edition?'Especiais':'Pilotos'} <button class="edition-tab" data-action="editions">${edition?'‹ Clássicos':'Especiais ›'}</button></h1>
+    <h1>${edition?`Especiais <small class="edition-count">${editions.filter(unlocked).length}/${editions.length}</small>`:'Pilotos'} <button class="edition-tab" data-action="editions">${edition?'‹ Clássicos':'Especiais ›'}</button></h1>
     <div class="driver-layout">
-      <div class="driver-grid">${cards.join('')}${edition?`<div class="edition-count"><b>${editions.filter(unlocked).length} / ${editions.length}</b><span>Liberados</span><small>Ganhe pilotos com conquistas.</small></div>`:''}</div>
+      <div class="driver-grid">${cards.join('')}</div>
       <aside class="driver-inspector">
         <div class="inspector-portrait">
           <img src="/riders/${riderId(selected,edition)}-card.webp" alt="Retrato de ${driver.name}">

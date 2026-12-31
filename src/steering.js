@@ -36,6 +36,7 @@ const glove=[
  '1433333111','1533331441',' 12222131 ','  133331  ','  111111  '
 ];
 const outfits={
+ steve_mc:['#8d4f39','#bc7456','#e59a74','#ffc29a'],
  luke_jesus:['#791733','#c79677','#ffeece','#fffaf3'],
  ale_natalina:['#a8112c','#ed2340','#ff7371','#fff6da'],
  galinha_allen:['#773724','#bb551b','#ff9427','#ffcd3a'],

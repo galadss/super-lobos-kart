@@ -10,7 +10,7 @@ import {fitKit} from '../src/kart-kit.js';
 import {riderPlane,faceCamera} from '../src/rider.js';
 
 const ids=[...baseIds,...editions.map(e=>e.id)];
-assert.equal(new Set(ids).size,17);
+assert.equal(new Set(ids).size,18);
 for(const id of ids)for(const file of ['','-card','-face'])assert(existsSync('public/riders/'+id+file+'.webp'));
 const kart=new T.Group(),pilot=riderPlane(),camera=new T.PerspectiveCamera();
 kart.add(pilot);
@@ -85,4 +85,10 @@ for(const e of editions){
  assert(signature.visible&&group.userData.sections.every(s=>s.meshes.every(m=>!m.visible)));
 }
 assert.equal(geometry.size,editions.length);
-console.log('17 pilotos, 8 direções, 8 conquistas persistentes e karts exclusivos OK.');
+const profile=createProgress({getItem:()=>null,setItem:()=>{}});
+const steve=editions.find(e=>e.id==='steve_mc');
+assert(!profile.unlocked(steve));
+profile.watch({steals:1});
+assert(profile.unlocked(steve));
+assert.equal(new Set(editions.map(e=>e.slot)).size,9);
+console.log('18 pilotos, 8 direções, 9 conquistas persistentes e karts exclusivos OK.');

@@ -146,8 +146,4 @@
 .unlock-rule b{display:block;color:#ffdb87}
 @media(max-width:600px) and (orientation:portrait){.unlock-rule{grid-column:1;grid-row:3}.driver-panel .driver-art>span{font-size:9px}}
 
-.edition-count{display:grid;align-content:center;min-width:0;padding:0 5%;background:linear-gradient(105deg,#123250,#071c30);border-left:2px solid #40d4ea;gap:3px}
-.edition-count b{font:italic 900 clamp(18px,4vh,38px)/1 'Barlow Condensed';color:#52eeff}
-.edition-count span{font:800 clamp(11px,1.7vh,16px) Nunito;text-transform:uppercase}
-.edition-count small{font:700 11px Nunito;color:#b0cad9}
-@media(max-height:560px),(max-width:680px){.edition-count small{display:none}}
+.driver-panel .edition-count{font:italic 800 .58em 'Barlow Condensed';color:#56eaff;vertical-align:middle}

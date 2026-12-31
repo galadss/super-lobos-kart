@@ -40,7 +40,7 @@ export function specialBody(b,e){
     disk(dark,x,y,z-.15,r*.74,.04);
     disk(light,x,y,z-.18,r*.48,.035);
   }
-  const trim=[null,chrome,'#ffc321',gold,pink,gold,'#af52ff','#ff8299',chrome][e.edition];
+  const trim=[null,chrome,'#ffc321',gold,pink,gold,'#af52ff','#ff8299',chrome,'#bdcbd9'][e.edition];
   shell(ink,[[-1.42,.53,.24,.39],[-1,.71,.17,.42],[.96,.69,.17,.42],[1.46,.43,.24,.36]]);
   for(const z of [-1,1]){
     const rear=z<0, r=rear?.405:.35, t=rear?.245:.2;
@@ -62,6 +62,35 @@ export function specialBody(b,e){
   box(ink,0,.68,-.58,.86,.77,.2,-.16);
   pipe(chrome,.042,[0,.38,.78],[0,1.085,.37]);
   switch(e.id){
+    case 'steve_mc':{
+      const steel='#58637a',rim='#b5c0d2',shadow='#2b3448',plate='#7b869c';
+      // Open mine cart, with square fittings and a raised engine behind the seat.
+      box(shadow,0,.34,0,1.43,.25,2.84);
+      box(ink,0,.51,0,1.24,.12,2.64);
+      for(const s of [-1,1]){
+        box(steel,s*.685,.64,0,.13,.61,2.85);
+        box(rim,s*.69,.956,0,.15,.075,2.94);
+        box(shadow,s*.755,.44,0,.04,.09,2.77);
+        box(plate,s*.756,.715,0,.035,.32,1.23);
+        box(steel,0,.63,s*1.39,1.46,.64,.14);
+        box(rim,0,.956,s*1.398,1.52,.075,.15);
+        box(shadow,0,.38,s*1.47,1.42,.11,.055);
+        for(const side of [-1,1]){
+          box(plate,side*.649,.65,s*1.47,.141,.6,.061);
+          for(const y of [.47,.843])box(rim,side*.649,y,s*1.511,.078,.078,.036);
+          box(rim,s*.786,.768,side*.49,.04,.066,.066);
+        }
+        disk(chrome,s*.5,1.04,-1.277,.25,.52);
+        disk(ink,s*.5,1.04,-1.55,.179,.05);
+        disk(shadow,s*.5,1.04,-1.58,.1,.018);
+      }
+      box(shadow,0,1.043,-1.095,.776,.445,.68);
+      box(plate,0,1.272,-1.094,.65,.077,.6);
+      box(ink,0,1.142,-1.45,.616,.147,.068);
+      box('#ff1431',0,1.142,-1.492,.516,.077,.04);
+      for(let j=-1;j<=1;j++)box(ink,0,1.314,-1.095+j*.133,.48,.018,.068);
+      break;
+    }
     case 'luke_jesus':{
       const oak='#683523',edge='#412018',grain='#e49c5b',ivory='#fff0d7';
       shell(oak,[[-1.41,.54,.29,.76],[-.85,.72,.22,.86],[.38,.75,.22,.52],[1.41,.61,.27,.5]]);
