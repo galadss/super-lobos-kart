@@ -29,8 +29,9 @@ async function session(){
    const {createLobby}=await import('/src/lobby.js');
    const {drivers}=await import('/src/drivers.js');
    window.net=createLobby({ui:document.body,drivers,unlocked:e=>e.edition===2,
+    onPick:(used,fn)=>{window.pick=fn;window.used=used},
     onGarage:(slot,confirm,edition)=>{window.confirmKit=()=>confirm([0,0,0,0,edition])},
-    onStart:()=>{window.playing=true},
+    onStart:info=>{window.playing=info},
     onEnd:()=>{window.ended=true},
     onInput:(slot,input)=>{window.received={slot,input}},
     onSnapshot:s=>{window.snapshot=s}
@@ -43,18 +44,30 @@ try{
  browser=await chromium.launch();
  const host=await session();
  await host.click('[data-net=create]');
+ await host.click('[data-net=track-2]');
+ await host.click('[data-net=host]');
+ await host.waitForSelector('[data-net=start]');
+ assert.equal(await host.locator('h1').textContent(),'Geleira do Norte');
+ await host.click('[data-net=back]');
+ await host.click('[data-net=create]');
+ await host.click('[data-net=cup]');
+ await host.selectOption('#net-gp','7');
  await host.click('[data-net=host]');
  await host.waitForSelector('[data-net=start]');
  const guest=await session();
  await guest.click('[data-net^=join-]');
- await guest.selectOption('#net-pilot',{label:'★ Galinha Allen'});
- await guest.click('[data-net^=connect-]');
  await guest.waitForFunction(()=>net.players.length===2);
  const spectator=await session();
  await spectator.click('[data-net^=watch-]');
  await spectator.waitForFunction(()=>net.players.length===2);
  expired=true;
  await host.click('[data-net=start]');
+ for(const page of [host,guest])await page.waitForFunction(()=>window.pick);
+ await host.evaluate(()=>pick(4,0));
+ await guest.waitForFunction(()=>used.includes(4));
+ await guest.evaluate(()=>pick(4,0));
+ assert(!await host.evaluate(()=>!!window.confirmKit));
+ await guest.evaluate(()=>pick(1,2));
  for(const page of [host,guest]){
    await page.waitForFunction(()=>!!window.confirmKit);
    await page.evaluate(()=>confirmKit());
@@ -65,6 +78,7 @@ try{
  }
  await host.waitForTimeout(2300);
  assert(blocked>0);
+ assert(await guest.evaluate(()=>net.slot===1));
  await guest.evaluate(()=>net.sendInput({steer:0.7,drift:true}));
  await host.waitForFunction(()=>window.received?.input.drift);
  assert.equal(await host.evaluate(()=>received.slot),1);
@@ -72,10 +86,14 @@ try{
  for(const page of [guest,spectator])await page.waitForFunction(()=>window.snapshot?.frame===93);
  assert(requests.every(r=>['list','create','join','answer','reply','sync','leave'].includes(r.action)));
  assert(!requests.some(r=>'input' in r||'state' in r||'frame' in r));
+ for(let i=1;i<=3;i++){
+   await host.evaluate(i=>net.next(Array.from({length:i},()=>[0,1,2,3,4,5,6,7,8])),i);
+   for(const page of [host,guest,spectator])await page.waitForFunction(i=>playing.cup&&playing.trackIndex===28+i&&playing.stages.length===i,i);
+ }
  await host.evaluate(()=>net.leave());
  for(const page of [guest,spectator])await page.waitForFunction(()=>window.ended);
  const directory=host.request;
- assert.equal((await (await directory.get(url+'api/lobby?protocol=3')).json()).rooms.length,0);
+ assert.equal((await (await directory.get(url+'api/lobby?protocol=4')).json()).rooms.length,0);
 
  console.log('P2P OK: piloto e espectador, largada sem central, comandos e estado diretos, encerramento pelo host.');
 }finally{

@@ -1,20 +1,51 @@
-body[data-view="lobby"] #ui{background:linear-gradient(#04162988,#041629bb),url('/images/lobos-brancos-background.png') center/cover}
-.net-panel{position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);width:min(790px,94vw);max-height:calc(100dvh - 60px);overflow:auto;pointer-events:auto;padding:clamp(15px,3.2vw,36px);font:700 15px Nunito,Arial,sans-serif}
-.net-panel h1{font:italic 900 clamp(32px,5vw,58px)/1 'Barlow Condensed',Impact,sans-serif;margin:8px 0 20px;text-transform:uppercase}
-.net-panel .net-head,.net-panel article{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.net-panel .net-head{color:#60eafa;font-size:11px;letter-spacing:1.4px}
-.net-panel .net-head button{border:none;background:none;white-space:nowrap}
-.net-panel p{margin:8px 0;color:#c8e3ee;font-size:13px}
-.net-panel .net-actions,.net-fields,#roster{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.net-panel button:focus-visible,.net-panel button:hover{outline:2px solid white}
+body[data-view="lobby"] #ui{background:linear-gradient(108deg,#020b19c9,#061e3690),url('/images/lobos-brancos-background.png') center/cover}
+#ui .net-panel{position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);width:min(920px,94vw);max-height:94dvh;overflow:auto;pointer-events:auto;padding:clamp(14px,3vw,34px);font:700 15px Nunito,Arial,sans-serif;background:linear-gradient(135deg,#0a253df7,#041225f7 64%);border:1px solid #357596;border-top:3px solid #45e5fb;box-shadow:0 22px 90px #001023c9;color:#effaff}
+.net-panel h1{font:italic 900 clamp(32px,6vh,56px)/1 'Barlow Condensed',Impact,sans-serif;margin:4px 0 22px;text-transform:uppercase}
+.net-panel .net-head,.net-panel article,.net-actions,.net-tabs,.net-fields,.net-player{display:flex;align-items:center;gap:10px}
+.net-panel .net-head,.net-panel article{justify-content:space-between}
+.net-panel .net-head,.net-panel label,.net-panel small{color:#65e8fd;font:900 11px Nunito,sans-serif;letter-spacing:1.4px;text-transform:uppercase}
+#ui .net-head button{border:none;background:none;white-space:nowrap;color:#bcd9ee;padding:5px;min-height:30px}
+.net-panel p{margin:6px 0;color:#c8e3ee;font-size:13px}
+#ui .net-panel button{min-height:42px;transition:.15s;font-weight:900}
+#ui .net-panel button.accent{background:linear-gradient(108deg,#44def4,#a5f8ff);border-color:#5eeaff;color:#06223a}
+.net-panel button:focus-visible,.net-panel button:hover{outline:2px solid white;outline-offset:1px}
 .net-panel button:disabled{opacity:.5}
-.net-panel .net-fields label{flex:1 0 120px}
-.net-panel .net-fields label:last-child{flex-basis:100%;min-width:0}
 .net-panel article{border-left:3px solid #33ccf0;background:#12345288;padding:14px;margin:10px 0}
-.net-panel small,#net-status{display:block;color:#99cedf;font-size:12px;margin:7px 0}
-.net-panel b{font:800 22px 'Barlow Condensed',sans-serif}
-.net-player{flex:1 1 110px;max-width:170px;background:#163956;text-align:center;padding:5px;overflow-wrap:anywhere}
-.net-player img{width:100%}
-.net-panel button{min-height:42px}
-.net-panel #net-list{min-height:100px;margin-top:18px}
-@media(max-width:640px){.net-panel article{align-items:start;flex-direction:column}.net-panel .net-actions button{font-size:13px;padding:8px}.net-panel .net-head{font-size:9px}.net-panel #net-list{margin-top:5px}}
+.net-panel small,#net-status{display:block;font-size:11px;margin:6px 0}
+#net-status{color:#add0e5;margin-bottom:0}
+.net-panel b{font:800 23px/1.1 'Barlow Condensed',sans-serif}
+.net-panel #net-list{min-height:100px;margin:18px 0}
+.net-empty{border:1px dashed #345b75;text-align:center;padding:6vh 12px;background:linear-gradient(100deg,#05142760,#16659b40)}
+.net-setup{display:grid;grid-template-columns:1.2fr 1fr;gap:4%;align-items:stretch}
+.net-tabs button,.net-fields label:first-child{flex:1}
+.net-fields{margin:18px 0;align-items:end}
+#ui .net-fields select{background:#06182a;border:1px solid #315775;padding:8px 12px;color:white;margin:5px 0 0;width:100%;font-weight:800}
+.net-steps{display:grid;gap:6px}
+#ui .net-steps button,.net-steps span{min-height:36px;padding:8px 12px;background:#13314d;text-align:left;border:1px solid #274962;font-weight:800}
+#ui .net-steps button.accent{background:#104769;color:#72faff;border-color:#72faff}
+.net-setup aside{padding:20px;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(ellipse at center,#15456788,transparent 72%),repeating-linear-gradient(90deg,#3daed70c 0 1px,transparent 1px 24px),repeating-linear-gradient(#3daed70c 0 1px,transparent 1px 24px),#031325;border:1px solid #23516b;border-top:2px solid var(--glow);text-align:center}
+.net-setup aside b{font-size:30px;font-style:italic;text-transform:uppercase}
+.net-setup aside small,.routes{color:var(--glow)}
+.routes{display:grid;grid-template-columns:repeat(2,1fr);margin:6px 0;filter:drop-shadow(0 0 6px currentColor)}
+.routes svg{width:100%;max-height:19vh}
+.routes svg:only-child{grid-column:span 2}
+#roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:20px 0}
+.net-player{min-height:74px;padding:10px;background:#11314d;overflow-wrap:anywhere;border-left:2px solid #38e9ff}
+.net-player img,.net-player strong{width:48px;text-align:center}
+.net-player strong{font:900 italic 32px 'Barlow Condensed';color:#66e2ff}
+.net-player.empty{border:1px dashed #37617c;color:#83adc9;background:#041323;font-size:13px}
+.net-player small{margin:3px 0;font-size:10px}
+.driver-card.net-used{opacity:.44}
+.driver-card.net-used:after{content:'EM USO';position:absolute;inset:40% 0 auto;text-align:center;background:#041322;color:white;font-weight:900}
+@media(max-width:640px){
+.net-panel article{align-items:start;flex-direction:column}.net-actions{flex-wrap:wrap}
+#ui .net-panel button{font-size:13px;padding:8px}.net-panel .net-head{font-size:9px}
+.net-setup{grid-template-columns:1fr;gap:12px}.net-setup aside{padding:10px}.routes svg{max-height:9vh}
+#roster{grid-template-columns:repeat(2,minmax(0,1fr))}.net-player strong,.net-player img{width:26px}.net-player b{font-size:17px}
+}
+@media(max-height:540px){
+#ui .net-panel{padding:10px 16px}.net-panel h1{font-size:28px;margin:-6px 0 10px}
+#ui .net-panel button,#ui .net-steps button,.net-steps span{min-height:28px;padding:4px 9px;font-size:13px}
+.net-fields{margin:6px 0}#ui .net-fields select{padding:4px}.net-steps{gap:3px}.net-setup aside{padding:7px}.net-setup aside b{font-size:21px}.routes svg{max-height:15vh}
+#roster{margin:8px 0;gap:4px}.net-player{min-height:44px;padding:3px}.net-player img{width:36px}
+}

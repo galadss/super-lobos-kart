@@ -21,7 +21,7 @@ function description(sdp) {
 function summary(room) {
   const {id,trackIndex,capacity,hostSlot,started,pingMs} = room;
   const slots = [hostSlot,...room.peers.filter(p=>p.slot !== null).map(p=>p.slot)];
-  return {id,hostName:room.hostName,trackIndex,capacity,hostSlot,started,pingMs,slots,
+  return {id,cup:!!room.cup,hostName:room.hostName,trackIndex,capacity,hostSlot,started,pingMs,slots,
     watchers:room.peers.length + 1 - slots.length};
 }
 
@@ -32,7 +32,7 @@ function transact(directory, request) {
   const result = (body,write=true) => ({body,write});
   const {action,id,token,slot} = request;
 
-  const protocol=[2,3].includes(request.protocol)?request.protocol:1;
+  const protocol=[2,3,4].includes(request.protocol)?request.protocol:1;
   if (action === 'list') return result({rooms:rooms.filter(r=>(r.protocol||1)===protocol).map(summary)},false);
   if (action === 'create') {
     const {capacity,trackIndex} = request;
@@ -40,7 +40,7 @@ function transact(directory, request) {
     if (!validSlot(slot) || !Number.isInteger(trackIndex) || trackIndex<0 || trackIndex>=32 ||
         !Number.isInteger(capacity) || capacity<2 || capacity>9) fail(400,'Configuração de sala inválida.');
     const token = secret();
-    const room = {protocol,
+    const room = {protocol,cup:protocol===4&&request.cup===true&&trackIndex%4===0,
       id:randomBytes(8).toString('hex'), owner:digest(token), hostSlot:slot,
       capacity, trackIndex, hostName:displayName(request.name), pingMs:ping(request.pingMs), started:false, peers:[],
       expires:now + ROOM_MS

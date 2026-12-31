@@ -50,7 +50,7 @@ import {resolveCrates,animateCrate,refill,stealBoxes,cargoRenderer} from './pick
 import {updateFlight} from './flight.js';
 import {drawTurnGuide} from './turn-guide.js';
 import {createLobby} from './lobby.js';
-import {packRace,readRace,netInput,interpolatePack} from './network.js';
+import {packRace,readRace,netInput,playback} from './network.js';
 import {createAudio} from './audio.js';
 import {createProgress,feat,guide,trophies} from './achievements.js';
 import './achievements.css';
@@ -60,32 +60,43 @@ const progress=createProgress({getItem:k=>localStorage.getItem(k),setItem:(k,v)=
 const mixer=createAudio();
 const S={gpIndex:0,circuitIndex:0,championship:false,round:0,cupScores:[],view:'home',selected:4,racers:[],crates:[],hazards:[],ramps:[],obstacles:[],secret:null,particles:null,paused:false,countdown:3,time:0,nitro:26,score:0,message:'',messageTime:0,lookBack:false,settings:{shake:false,snow:true},padFamily:'keyboard',padName:'',padIndex:-1,oldButtons:[],focus:0,repeat:0,optionReturn:'home'};
 const remotes=new Map();
-let netClock=0, pendingItems=0, spectator=false;
+let choice=null,timeline,sequence=0,recentInputs=[],netClock=0, pendingItems=0, spectator=false;
 const lobby=createLobby({ui,drivers,unlocked:progress.unlocked,onBack:renderHome,
-  onGarage(slot,submit,edition){openGarage(slot,kit=>{setView('lobby');submit(kit)},goOnline,true,edition)},
-  onStart({trackIndex,players,slot}){
+  onWait(){choice=null;setView('lobby')},
+  onPick(used,submit){
+    if(!choice){S.previewEdition=0;S.pick=S.selected}
+    choice={used,submit};
+    if(used.includes(S.pick)){S.pick=drivers.findIndex((_,i)=>!used.includes(i));S.previewEdition=0}
+    renderCharacters();
+  },
+  onGarage(slot,submit,edition){choice=null;openGarage(slot,kit=>{setView('lobby');submit(kit)},goOnline,true,edition)},
+  onStart({trackIndex,players,slot,cup,stages}){
+    timeline=playback();sequence=0;recentInputs=[];choice=null;S.netFrame=0;
     remotes.clear();pendingItems=0;netClock=0;spectator=slot===null;
-    S.championship=false;S.selected=slot??players[0].slot;
+    S.championship=cup;S.stages=stages;S.selected=slot??players[0].slot;
     setCircuit(trackIndex);startRace();
   },
   onInput(slot,input){
     if(!lobby.host||S.view!=='race'||!S.racers[slot]||S.racers[slot].ai)return;
     const last=remotes.get(slot);
-    remotes.set(slot,{...netInput(input),at:performance.now(),pressed:(last?.pressed||0)|(input.pressed&3)});
-    if(input.action===0||input.action===1)useItem(input.action,S.racers[slot],!!input.look);
+    if(input.action===0||input.action===1){useItem(input.action,S.racers[slot],!!input.look);return}
+    if(!Number.isSafeInteger(input.seq))return;
+    if(last&&input.seq<=last.seq){last.pressed|=input.pressed&3;return}
+    remotes.set(slot,{...netInput(input),seq:input.seq,at:performance.now(),pressed:(last?.pressed||0)|(input.pressed&3)});
   },
   onSnapshot(data){
-    if(S.view!=='race'||!readRace(S,data,pointAt,powerFX))return;
-    itemsHUD();
-    if(data.done)renderResults();
+    if(S.view!=='race'||!timeline.push(data))return;
+    if(data.done&&readRace(S,data,pointAt,powerFX)){S.finalOrder=data.order;renderResults()}
   },
   onEnd(message){
+    choice=null;
     if(S.view==='results')return;
-    setView('lobby');lobby.open();
+    S.online=false;setView('lobby');lobby.open();
     const el=ui.querySelector('#net-status');if(el)el.textContent=message;
   }
 });
 function goOnline(){
+  choice=null;S.online=false;
   setView('lobby');lobby.open();
 }
 const scene=new THREE.Scene();scene.background=new THREE.Color('#07172b');scene.fog=new THREE.FogExp2('#07172b',.0048);
@@ -479,6 +490,8 @@ function bind(){
   focusStyle()
 }
 function act(a){
+  if(choice&&a==='return-course')return goOnline();
+  if(S.online&&S.view==='results'&&a==='next-round')return lobby.next(S.stages);
   if(a==='online'){goOnline();return}
   if(a==='results-course' && S.online){S.online=false;goOnline();return}
   if(a==='achievements'||a==='guide')renderInfo(a);
@@ -497,6 +510,10 @@ function act(a){
   else if(a==='launch'){
     const variant=special(S.pick,S.previewEdition);
     if(variant&&!progress.unlocked(variant))return;
+    if(choice){
+      if(!choice.used.includes(S.pick))choice.submit(S.pick,S.previewEdition);
+      return;
+    }
     S.selected=S.pick;S.edition=S.previewEdition;
     openGarage(S.selected);
   }
@@ -567,7 +584,16 @@ function renderCourse(){setView('course');S.focus=0;ui.innerHTML=courseMarkup(S.
 function renderCharacters(){
   S.pick??=S.selected;S.previewEdition??=0;
   setView('characters');S.focus=S.previewEdition||S.pick+1;
-  ui.innerHTML=driverSelection(S.pick,currentTrack.name,S.previewEdition,progress.unlocked);
+  ui.innerHTML=driverSelection(S.pick,choice?'MULTIPLAYER':currentTrack.name,S.previewEdition,progress.unlocked);
+  if(choice){
+    ui.querySelector('.back-link').textContent='← SAIR DA SALA';
+    for(const b of ui.querySelectorAll('[data-pilot]'))if(choice.used.includes(+b.dataset.pilot))b.classList.add('net-used');
+    const launch=ui.querySelector('[data-action=launch]');
+    if(launch){
+      launch.disabled=choice.used.includes(S.pick);
+      launch.textContent=launch.disabled?'EM USO':'CONFIRMAR PILOTO →';
+    }
+  }
   bind();refreshController();
 }
 function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração no impacto</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
@@ -593,7 +619,7 @@ function renderPause(){S.paused=true;const o=document.createElement('div');o.cla
 function renderResults(){
   S.score=S.racers[S.selected].score;
   setView('results');
-  const results=raceOrder();
+  const results=S.online&&S.finalOrder?S.finalOrder.map(i=>S.racers[i]):raceOrder();
   let order=results;
   if(S.championship){
     S.stages[S.round]=results.map(r=>r.index);
@@ -613,6 +639,11 @@ function renderResults(){
   S.resultsDelay=S.online||finalCup?0:next?15:12;
   S.focus=0;
   ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>RESULTADO</small></b></div></div><main class="panel result-panel"><div class="eyebrow">'+(finalCup?'CLASSIFICAÇÃO FINAL':currentTrack.name.toUpperCase())+'　 /　 '+(S.championship?'GRAND PRIX · '+(S.round+1)+'/4':'CORRIDA')+'</div><h1>'+(finalCup?'🏆 Campeão do Grand Prix':'A matilha chegou.')+'</h1><p class="panel-lede">'+(top[0].index===S.selected?'Você conquistou o topo.':'A próxima volta é sua.')+'</p><div class="podium">'+step(top[1],2)+step(top[0],1)+step(top[2],3)+'</div><div class="result-summary"><span>TEMPO FINAL <b>'+formatTime(S.time)+'</b></span><span>'+(S.championship?'SEUS PONTOS':'PONTOS DE AÇÃO')+' <b>'+(S.championship?S.cupScores[S.selected]:S.score)+'</b></span></div><button class="primary-cta" data-action="'+(next?'next-round':'results-course')+'">'+(S.online?'VOLTAR ÀS SALAS':next?'PRÓXIMA ETAPA':finalCup?'VOLTAR AOS GRAND PRIX':'VOLTAR AOS PERCURSOS')+' <span id="return-time">→</span></button></main>';
+  if(S.online&&next){
+    const cta=ui.querySelector('.primary-cta');
+    cta.textContent=lobby.host?'PRÓXIMA ETAPA →':'SAIR DA SALA';
+    if(!lobby.host){cta.dataset.action='results-course';ui.querySelector('.panel-lede').textContent='Aguardando o anfitrião iniciar a próxima etapa.'}
+  }
   const rewards=editions.filter(e=>earned.includes(trophies[e.trophy][0]));
   if(S.championship){
     const panel=ui.querySelector('.result-panel');
@@ -672,7 +703,7 @@ function startRace(){
   S.message=''; S.messageTime=0; S.paused=false; S.lookBack=false; S.bump=0;
   tapped.clear();
   sparks.clear();trails.clear();
-  S.online=lobby.active;
+  S.online=lobby.active;S.finalOrder=null;
   S.grid=S.online?lobby.grid:drawGrid(drivers.length);
   if(!S.online)spectator=false;
   S.racers=drivers.map((_,i)=>{
@@ -980,7 +1011,7 @@ function updateAI(r,dt,crossing){
 }
 
 function tell(r,text,seconds=1.15){
-  if(r.ai)return;
+  if(r.ai||r.predicting)return;
   r.notice=text;
   r.noticeEnd=S.time+seconds;
   if(S.selected===r.index)raceMessage(text,seconds);
@@ -1087,6 +1118,7 @@ function stepRace(p,input,dt){
     if(r.ai)updateAI(r,dt,crossing);
     else{
       const control=r===p?input:remote&&performance.now()-remote.at<650?remote:netInput({});
+      if(control.seq)r.ack=control.seq;
       if(control.pressed&1){control.jump=true;r.jumpHeldLast=false}
       if(control.pressed&2)control.trick=true;
       control.pressed=0;
@@ -1180,12 +1212,21 @@ function updateRace(dt,pad){
   if(S.paused || dt<=0)return;
   const p=S.racers[S.selected];
   const client=S.online&&!lobby.host;
-  if(client)interpolatePack(S,dt);
+  let ack=0,oldPose;
+  if(client&&!spectator&&!p.ejected&&!p.free&&p.grounded&&S.time>0){
+    oldPose={distance:p.distance,lane:p.lane,speed:p.speed,heading:p.heading,shortcut:p.shortcut};
+  }
+  if(client){
+    const data=timeline.sample(dt,spectator?-1:S.selected);
+    if(!data||!readRace(S,data,pointAt,powerFX))return;
+    ack=data.ack?.[S.selected]||0;
+    itemsHUD();
+  }
   netClock+=dt;
   if(S.countdown>0){
     if(!S.online&&S.countdown>3&&pad.just?.has(0))S.countdown=3;
     if(!client)S.countdown=Math.max(0,S.countdown-dt);
-    if(S.online&&!client&&netClock>.08){lobby.broadcast(packRace(S,false));netClock=0}
+    if(S.online&&!client&&netClock>=1/25){lobby.broadcast(packRace(S,false));netClock=0}
     if(client){S.racers.forEach(placeRacer);updateReadouts(p)}
     const c=document.querySelector('#count');
     if(c){c.textContent=S.countdown>3?'':S.countdown>0?String(Math.ceil(S.countdown)):'VAI!';c.classList.toggle('go',S.countdown<=0)}
@@ -1222,16 +1263,60 @@ function updateRace(dt,pad){
     if(count)count.textContent=S.time<.7?'VAI!':'';
     S.lastInput={...input,pressed:0};
     pendingItems|=input.pressed;
-    if(netClock>=1/35&&!spectator){
-      lobby.sendInput({...input,pressed:pendingItems});pendingItems=0;netClock=0;
+    if(!spectator){
+      recentInputs.push({input,dt,seq:sequence+1});
+      if(netClock>=1/40||pendingItems){
+        lobby.sendInput({...input,pressed:pendingItems,seq:++sequence});pendingItems=0;netClock%=1/40;
+      }
+      // Rebuild a local prediction from the host ACK. No scoring, inventory,
+      // opponent collisions or checkpoint changes are accepted from this copy.
+      while(recentInputs.length&&recentInputs[0].seq<=ack)recentInputs.shift();
+      let elapsedInput=0;
+      for(let i=recentInputs.length-1;i>=0;i--){
+        elapsedInput+=recentInputs[i].dt;
+        if(elapsedInput>.22){recentInputs.splice(0,i+1);break}
+      }
+      if(!p.ejected&&!p.finished){
+        const trial={...p,ai:false,predicting:true};
+        let budget=.22;
+        for(const frame of recentInputs){
+          const elapsed=Math.min(budget,frame.dt),steps=Math.ceil(elapsed*144);
+          if(!steps)break;
+          budget-=elapsed;
+          for(let i=0;i<steps;i++){
+            updatePlayer(trial,frame.input,elapsed/steps);
+            trial.jumpHeldLast=frame.input.jump;trial.trickHeldLast=frame.input.trick;
+            if(advanceHuman(trial,currentTrack,racerPoint,elapsed/steps,speedScale,trackWorld)){budget=0;break}
+          }
+        }
+        // Correct small clock/ACK variations over several rendered frames.
+        // Never blend across branches, jumps, respawns or impacts.
+        if(oldPose&&!trial.free&&trial.grounded&&!trial.knockTime&&!trial.scrape&&
+          oldPose.shortcut===trial.shortcut&&Math.abs(oldPose.lane-trial.lane)<.8){
+          const theta=trial.heading-trial.slip;
+          const travel=(oldPose.speed+trial.speed)*.5*dt*speedScale;
+          const expected=oldPose.distance+phaseUnits(travel*Math.cos(theta));
+          const correction=expected-trial.distance;
+          if(Math.abs(correction)<phaseUnits(3.2)){
+            const decay=Math.exp(-18*dt);
+            trial.distance+=correction*decay;
+            trial.lane+=clamp(oldPose.lane+travel*Math.sin(theta)-trial.lane,-.35,.35)*decay;
+          }
+        }
+        for(const k of ['grounded','free','lane','distance','heading','travel','bearing','jumpY','verticalVelocity','slip','speed','drifting','driftTime','wheelInput','flying','trickTimer','shortcut','nitroActive'])p[k]=trial[k];
+      }
     }
   }else{
     const steps=Math.max(1,Math.ceil(dt*144));
     for(let i=0;i<steps&&!done;i++){
       boosting=stepRace(p,input,dt/steps);
-      done=S.championship?p.finished:S.racers.some(r=>r.finished&&(!S.online||!r.ai));
+      done=S.championship&&!S.online?p.finished:S.racers.some(r=>r.finished&&(!S.online||!r.ai));
     }
-    if(S.online&&(netClock>=1/25||done)){lobby.broadcast(packRace(S,done));netClock=0}
+    if(S.online&&(netClock>=1/30||done)){
+      const state=packRace(S,done);
+      if(done)state.order=raceOrder().map(r=>r.index);
+      lobby.broadcast(state);netClock%=1/30;
+    }
   }
   S.racers.forEach(placeRacer);
   updateReadouts(p);
