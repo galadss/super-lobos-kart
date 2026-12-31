@@ -1,3 +1,4 @@
+import {startCue,gridSeconds,raceLead} from './start-clock.js';
 import {booth} from './booth.js';
 import {lines} from './voice-lines.js';
 
@@ -9,11 +10,11 @@ lines.forEach(([key,rider],i)=>{
 
 export function createCommentary(play,stop){
   const voices=booth();
-  let nextDuel=8,trackDue=true;
+  let nextDuel=8,asked=false;
   let last,ready=0,done=false,recent=[],lastPass=-99,lastWall=-99,lastSteal=-99;
   let startedFirst=false,led=false,divedSecond=false,previousTurn=0,lastBanana=-99;
   function reset(){
-    nextDuel=8;trackDue=true;stop();last=null;ready=0;done=false;lastPass=lastWall=lastSteal=-99;
+    nextDuel=8;asked=false;stop();last=null;ready=0;done=false;lastPass=lastWall=lastSteal=-99;
     startedFirst=led=divedSecond=false;previousTurn=0;lastBanana=-99;
   }
   function step(S,track){
@@ -75,16 +76,22 @@ export function createCommentary(play,stop){
       else call([rank===2?'second':'finish',rank<=3?'podiumFinish':'defeat',prev?.rank===1?'finishLoss':'finish','winner'],true);
       return;
     }
-    if(S.countdown>0){
-      if(!prev&&S.countdown>5.7){
-        if(Number.isInteger(track.index)&&S.countdown>8.5&&Math.random()<.55)
-          trackDue=!exchange(voices.location(track.index));
-        else call(['grid']);
+    if(S.countdown>gridSeconds){
+      if(!Number.isInteger(track.index))return;
+      if(!prev)exchange(voices.location(track.index));
+      if(!asked&&S.countdown<=raceLead-8&&S.countdown>gridSeconds+6){
+        asked=exchange(voices.strategy(track.index));
       }
-      if(S.countdown<=3&&(prev?.count??4)>3){call(['count'],true);ready=1.5}
       return;
     }
-    if(!prev||prev.count>0){startedFirst=led=rank===1;return}
+    const cue=startCue(S.countdown);
+    if(S.countdown>0||prev?.count>0){
+      if(!prev||cue!==startCue(prev.count))play(cue,true);
+      ready=2.25;
+      if(S.countdown===0)startedFirst=led=rank===1;
+      return;
+    }
+    if(!prev){startedFirst=led=rank===1;return}
     if(rank!==1)led=false;
     if(p.laps>prev.lap&&p.laps===2){call(['lap3'],true);return}
     if(last.ko&&!prev.ko){
@@ -173,10 +180,6 @@ export function createCommentary(play,stop){
       add(p.speed<.5&&now>5,'slow','idle');
     }
     if(now<ready)return;
-    if(trackDue&&Number.isInteger(track.index)&&now>8){
-      if(exchange(voices.location(track.index))){trackDue=false;return}
-      if(now>20)trackDue=false;
-    }
     if(now>=nextDuel&&!last.ko&&p.speed>1){
       const rivals=near.filter(r=>!r.finished&&r.speed>1)
         .sort((a,b)=>pos.distanceToSquared(a.group.position)-pos.distanceToSquared(b.group.position));

@@ -1,8 +1,8 @@
 import {district} from './districts.js';
 import './cinematic.css';
-export const previewSeconds=6;
+import {gridSeconds,shotSeconds,shots,raceLead,skipTour} from './start-clock.js';
 export function mountPreview(ui,S,track){
-  if(S.countdown<=3)return;
+  if(S.countdown<=gridSeconds)return;
   const local=district(track.index);
   ui.insertAdjacentHTML('afterbegin',`<section class="track-preview">
     <header>SUPER LOBOS KART　 /　 CIRCUITO ${String(S.circuitIndex+1).padStart(2,'0')}</header>
@@ -10,22 +10,24 @@ export function mountPreview(ui,S,track){
     <strong>${track.name}</strong><small style="color:#ffd775">${local.title} • Aros dourados favorecem ${local.items.join(" e ")}</small></div>
     ${S.online?'':'<button type="button">Pular prévia　»</button>'}<i></i></section>`);
   const skip=ui.querySelector('.track-preview button');
-  if(skip)skip.onclick=()=>{if(!S.paused)S.countdown=3};
+  if(skip)skip.onclick=()=>skipTour(S);
 }
 export function previewCamera(cam,track,left,overlay){
-  const t=previewSeconds+3-left, shot=Math.min(2,Math.floor(t/2)), f=(t-shot*2)/2;
+  const t=Math.max(0,raceLead-left),shot=Math.min(shots-1,Math.floor(t/shotSeconds));
+  const f=Math.min(1,t/shotSeconds-shot);
   const phase=track.phaseForUnits;
   const [start,travel,height,side,lead]=[
-    [1.24,96,53-23*f,26-24*f,54],
+    [1.24,120,56-31*f,26-24*f,54],
+    [2.38,109,9+10*f,4-8*f,34],
     track.crossings.length?[phase(track.crossings[0].start-35),120,5,0,36]:[3.68,86,6+6*f,-4+8*f,27],
     [0,55,24-15*f,13*(1-f),27-11*f]
   ][shot];
-  const d=start+phase(travel*f-(shot===2?90:0));
+  const d=start+phase(travel*f-(shot===shots-1?90:0));
   const p=track.sample(d,side), q=track.sample(d+phase(lead));
   cam.up.set(0,1,0);
   cam.position.set(p.x,p.y+height,p.z);
   cam.lookAt(q.x,q.y+1,q.z);cam.fov=56;
-  if(overlay)overlay.lastElementChild.style.transform='scaleX('+t/previewSeconds+')';
+  if(overlay)overlay.lastElementChild.style.transform='scaleX('+t/(shots*shotSeconds)+')';
 }
 
 export function victoryLap(camera,track,parade,dt){

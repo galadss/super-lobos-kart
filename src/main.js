@@ -5,7 +5,8 @@ import {createChaseCamera} from './chase-camera.js';
 import {KO_TIME,returnToRace,tickProtection,canTarget,heavyCollision} from './knockout.js';
 import {jump,gravity,touchDown,releaseSuspension,mass} from './impacts.js';
 import {classify,showStandings,points} from './cup.js';
-import {previewSeconds,mountPreview,previewCamera,victoryLap} from './cinematic.js';
+import {raceLead,gridSeconds,skipTour} from './start-clock.js';
+import {mountPreview,previewCamera,victoryLap} from './cinematic.js';
 import {cockpit} from './steering.js';
 import {racingDetail} from './race-lod.js';
 import {riderPlane,dress,faceCamera} from './rider.js';
@@ -387,7 +388,7 @@ window.addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(e.repeat || S.view!=='race')return;
   if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}
-  if(!S.online&&!S.paused&&S.countdown>3&&e.code==='Enter')S.countdown=3;
+  if(e.code==='Enter')skipTour(S);
   if(S.paused || S.countdown>0)return;
   if(e.code==='Space'||e.code==='KeyF')tapped.add(e.code);
   if(e.code==='KeyQ'||e.code==='Digit1')useItem(0);
@@ -662,7 +663,7 @@ function startRace(){
   S.gpIndex=currentTrack.gpIndex; S.round=currentTrack.round; S.circuitIndex=currentTrack.index;
   S.rank=r=>raceOrder().indexOf(r)+1;
   S.cooldowns={};
-  S.hazards=[]; S.missiles=[]; S.time=0; S.countdown=3+previewSeconds; S.nitro=26; S.score=0;
+  S.hazards=[]; S.missiles=[]; S.time=0; S.countdown=raceLead; S.nitro=26; S.score=0;
   powerFX.clear();
   S.message=''; S.messageTime=0; S.paused=false; S.lookBack=false; S.bump=0;
   tapped.clear();
@@ -1196,12 +1197,12 @@ function updateRace(dt,pad){
   }
   netClock+=dt;
   if(S.countdown>0){
-    if(!S.online&&S.countdown>3&&pad.just?.has(0))S.countdown=3;
+    if(pad.just?.has(0))skipTour(S);
     if(!client)S.countdown=Math.max(0,S.countdown-dt);
     if(S.online&&!client&&netClock>=1/25){lobby.broadcast(packRace(S,false));netClock=0}
     if(client){S.racers.forEach(placeRacer);updateReadouts(p)}
     const c=document.querySelector('#count');
-    if(c){c.textContent=S.countdown>3?'':S.countdown>0?String(Math.ceil(S.countdown)):'VAI!';c.classList.toggle('go',S.countdown<=0)}
+    if(c){c.textContent=S.countdown>3?'':S.countdown>0?String(Math.ceil(S.countdown)):'LARGADA!';c.classList.toggle('go',S.countdown<=0)}
     return;
   }
   if(S.time>.75){
@@ -1233,7 +1234,7 @@ function updateRace(dt,pad){
   let done=false,boosting=p.nitroActive;
   if(client){
     const count=ui.querySelector('#count');
-    if(count)count.textContent=S.time<.7?'VAI!':'';
+    if(count)count.textContent=S.time<.7?'LARGADA!':'';
     S.lastInput={...input,pressed:0};
     pendingItems|=input.pressed;
     if(!spectator){
@@ -1322,14 +1323,14 @@ function updateCamera(dt){
     scene.fog.density=mix(currentTrack.light.dark?.0041:.00345,.014,amount);
   }
   const overlay=ui.querySelector('.track-preview');
-  if(S.countdown<=3)overlay?.remove();
+  if(S.countdown<=gridSeconds)overlay?.remove();
   if(S.view==='results'&&S.parade){
     victoryLap(camera,currentTrack,S.parade,dt);
     rollTyres(S.parade.kart,(23+24*Math.exp(-S.parade.time))*dt/5.25,0,dt);
     const data=S.parade.kart.userData;
     faceCamera(data.driver,camera,0);
     data.controls.pose(data.driver,0,dt);
-  }else if(S.view==='race'&&S.countdown>3)previewCamera(camera,currentTrack,S.countdown,overlay);
+  }else if(S.view==='race'&&S.countdown>gridSeconds)previewCamera(camera,currentTrack,S.countdown,overlay);
   else if(S.view==='race'&&S.racers[S.selected]){
     const p=S.racers[S.selected], road=racerPoint(p);
     followKart(camera,p,road,S,dt);
@@ -1343,7 +1344,7 @@ function updateCamera(dt){
   }
   camera.updateProjectionMatrix();
   if(S.view==='race'){
-    if(S.countdown<=3)markStartingKart();
+    if(S.countdown<=gridSeconds)markStartingKart();
     for(const r of S.racers){
       details[r.index](r.finished?null:r,camera,S.economy,S.racers[S.selected]);
       const data=r.group.userData;
@@ -1355,9 +1356,9 @@ function updateCamera(dt){
     }
   }
   sky.position.copy(camera.position);
-  const focus=S.view==='race'&&S.countdown<=3?S.racers[S.selected].group.position:camera.position;
+  const focus=S.view==='race'&&S.countdown<=gridSeconds?S.racers[S.selected].group.position:camera.position;
   trackWorld.view(camera,S.view!=='race',S.economy,dt,focus);
-  trackWorld.update(camera,S.view==='race'?S.time:S.pan,S.view==='race'?S.racers:[],S.view==='race'?9-S.countdown:0);
+  trackWorld.update(camera,S.view==='race'?S.time:S.pan,S.view==='race'?S.racers:[],S.view==='race'?raceLead-S.countdown:0);
   moonLight.position.copy(camera.position).addScaledVector(skyMaterial.uniforms.sunDir.value,52);
   moonLight.target.position.copy(camera.position);if(!moonLight.target.parent)scene.add(moonLight.target);
 }

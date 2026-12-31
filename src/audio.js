@@ -1,3 +1,4 @@
+import {calls} from './start-clock.js';
 import {driftTier,gearFor} from './handling.js';
 import {createCommentary} from './commentary.js';
 
@@ -32,12 +33,12 @@ export function createAudio(){
     queued=id;
     const start=ctx.currentTime;
     const second=reply?decode(reply,true).catch(()=>null):null;
-    decode(id,true).then(data=>{
+    (starter.get(id)??decode(id,true)).then(data=>{
       if(serial!==token)return;
       queued=null;
       const delay=ctx.currentTime-start;
       if(delay>(priority?2:1))return;
-      playing=sound(data,voice,1,false,1,id===1?delay:0);
+      playing=sound(data,voice,1,false,1,calls.includes(id)?delay:0);
       playing.id=id;
       playing.source.addEventListener('ended',async()=>{
         if(serial!==token)return;
@@ -58,7 +59,7 @@ export function createAudio(){
   let master,muted=false;
   let ctx,fx,songs,engine,skid,track,requested=-1,loaded=-1,buffer;
   let previous={},active=false,ended=false,lastCrash=-1;
-  const bank=new Map();
+  const bank=new Map(),starter=new Map();
   async function decode(id,speech=false){
     const res=await fetch((speech?'./voice/':'./audio/')+id+'.ogg');
     if(!res.ok)throw Error('Áudio '+id+' indisponível');
@@ -84,6 +85,10 @@ export function createAudio(){
       limiter.threshold.value=-7;limiter.ratio.value=8;master=gain(ctx.destination,muted?0:1);limiter.connect(master);
       fx=gain(limiter,volume.effects);songs=gain(limiter,volume.music);
       voice=gain(limiter,volume.voice);
+      for(const id of calls){
+        starter.set(id,decode(id,true));
+        starter.get(id).catch(()=>starter.delete(id));
+      }
       for(const id of clips)decode(id).then(data=>{
         bank.set(id,data);
         if(id==='engine')engine=sound(data,fx,0,true);
@@ -175,8 +180,11 @@ export function createAudio(){
     if(S.countdown>3)return;
     const countdown=Math.ceil(S.countdown);
     if(countdown!==previous.countdown){
-      if(countdown)pulse(640,640,.21,.33);
-      else pulse(1200,1320,.55,.35);
+      if(countdown)pulse(740,740,.24,.38);
+      else if(previous.countdown>0){
+        pulse(1480,1480,.58,.36);
+        pulse(1110,1480,.34,.17);
+      }
     }
     if(!countdown&&S.time>0&&buffer&&!track)track=sound(buffer,songs,.88,true,1,S.time);
     if(track)slew(track.amp.gain,playing&&volume.voice?.31:p.ejected?.45:.88,ctx,.13);

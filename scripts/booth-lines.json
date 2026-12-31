@@ -413,5 +413,55 @@
       "Valendo a honra!",
       "Manda ver, Daniela!"
     ]
+  },
+  "ask": {
+    "speaker": "Daniela",
+    "takes": [
+      "Hector, que poderes aparecem mais nos aros dourados?",
+      "E as caixas douradas, Hector? O que pode vir?",
+      "Qual é a aposta de hoje nos aros dourados?",
+      "Me conta, qual é a boa nas caixas especiais?",
+      "Dá a dica pra matilha! Que itens têm mais chance aqui?",
+      "Hector, que poderes a gente deve esperar nos aros de ouro?",
+      "E pra quem tá de olho nas caixas douradas?",
+      "Hector, qual é o palpite pros itens dessa pista?"
+    ]
+  },
+  "tips": {
+    "speaker": "Hector",
+    "takes": [
+      "Gelo e Asas! Dá pra frear o rival e sair voando!",
+      "Lobinho e Vácuo! Proteção e velocidade na cola do rival!",
+      "Gelo e Onda, Dani! Segura quem vem atrás!",
+      "Espelho e Dreno! Devolve o míssil e rouba nitro!",
+      "Banana e Gancho! Eu guardaria a banana pra curva!",
+      "Reparo e Ímã! Até a caixa do lado pode ser sua!",
+      "Asas e Espelho! Cuidado com o míssil de volta!",
+      "Onda e Mola! Um salto pode salvar a volta!",
+      "Pulso e Mina! Nada de andar colado aqui!",
+      "Turbo e Óleo! O primeiro dispara e o segundo desliza!",
+      "Lastro e Gancho! Essa disputa vai ser pesada!",
+      "Míssil e Pulso! Nem de lado eu quero ficar!",
+      "Gancho e Lastro! Dá pra buscar o kart da frente!",
+      "Espelho e Turbo! Hoje a miragem pode devolver o míssil!",
+      "Asas e Gancho! Não é só o falcão que voa!",
+      "Bateria e pulso eletromagnético! De olho no nitro!",
+      "Ímã e Mola! Coleta de longe e salto bem alto!",
+      "Vácuo e Asas! Dá pra pegar carona até na Lua!",
+      "Reparo e Asas! Energia extra pra voar!",
+      "Lobinho e Asas! Proteção e voo combinam bem!",
+      "Onda e Reparo! Quem rodar já sabe o que usar!",
+      "Dreno e Onda! Aqui o nitro pode trocar de dono!",
+      "Espelho e Gelo! Pensa bem antes de atirar!",
+      "Onda e Turbo! Freia quem vem atrás e acelera!",
+      "Óleo e Lastro! Essa terra vai ficar lisa!",
+      "Banana e Bateria! Fruta fresca e tanque de nitro!",
+      "Vácuo e Turbo! Aqui vale seguir de pertinho!",
+      "Pregos e Pulso! Eu não viria no meio do bolo!",
+      "Lobinho e Mola! Escudo ou salto pra escapar!",
+      "Asas e Mola! Até a águia vai pedir carona!",
+      "Pulso eletromagnético e Bateria! Cuidado com o bloqueio!",
+      "Lobinho e Espelho! Hoje a defesa tá forte!"
+    ]
   }
 }

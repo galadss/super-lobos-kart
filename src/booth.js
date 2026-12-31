@@ -41,5 +41,8 @@ export function booth(){
     if(n<0||recent.includes('duel'+n))return null;
     return ['duel'+n,pick(Array.from({length:30},(_,i)=>'retort'+i))];
   }
-  return {remember,location,duel,reply:id=>id===1?null:pick(replies(id))};
+  function strategy(index){
+    return [pick(Array.from({length:8},(_,i)=>'ask'+i)),'tips'+index];
+  }
+  return {remember,location,duel,strategy,reply:id=>id===1?null:pick(replies(id))};
 }
