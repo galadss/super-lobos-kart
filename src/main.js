@@ -1,3 +1,4 @@
+import {awardShow} from './ceremony.js';
 import {hazardLane} from './districts.js';
 import {targetGate,chargeApproach,flyAI,airCue,approachGap,laneDistance,resetAirRun} from './air-crossing.js';
 import {activate,nearest,rare,timers,traps,trapHit,tickPowers} from './powers.js';
@@ -363,6 +364,10 @@ function updateEjection(r,dt){
 const keys=Object.create(null);
 const tapped=new Set();
 window.addEventListener('keydown',e=>{
+  if(S.award){
+    if(['Enter','Space','Escape'].includes(e.code)){e.preventDefault();if(!e.repeat)finishAward()}
+    return;
+  }
   if(S.view==='opening'){
     if(['Enter','Space','Escape'].includes(e.code)){e.preventDefault();if(!e.repeat)renderHome()}
     return;
@@ -426,6 +431,7 @@ function readPad(dt){
     if(S.padFamily!=='keyboard'){S.padFamily='keyboard';S.padName='';S.oldButtons=[];refreshController()}
   }
   const x=pad?.axes?.[0]||0,y=pad?.axes?.[1]||0;
+  if(S.award){if(just.has(0)||just.has(1)||just.has(9))finishAward();return {pad,just,x}}
   if(S.view==='opening'){if(just.has(0)||just.has(9))renderHome();return {pad,just,x}}
   if(S.view!=='race'&&pad){
     S.repeat=Math.max(0,S.repeat-dt);
@@ -480,11 +486,16 @@ function refreshController(){
   document.querySelectorAll('.key-list b').forEach((e,i)=>e.textContent=rows[i][1]);
  }
 }
+function finishAward(){
+  if(!S.award)return;
+  S.award.dispose();S.award=null;S.focus=0;focusStyle();
+}
 function setView(v){
+  if(S.award)finishAward();
   if(S.view==='home'&&v!=='home')front.reset();
   if(S.settings.graphics!=='Auto')S.economy=S.settings.graphics==='Desempenho';
   const playing=v==='race';
-  const ratio=playing||v==='home'||v==='opening'?Math.min(devicePixelRatio,S.economy?.85:1.25):Math.min(devicePixelRatio,v==='garage'?1.25:.78);
+  const ratio=playing||v==='home'||v==='opening'||v==='results'?Math.min(devicePixelRatio,S.economy?.85:1.25):Math.min(devicePixelRatio,v==='garage'?1.25:.78);
   if(S.view!==v){resolution=ratio;renderer.setPixelRatio(ratio);frameSamples=elapsed=0}
   moonLight.castShadow=playing&&!S.economy;
   if(!playing)for(const update of details)update(null,camera);
@@ -623,6 +634,13 @@ function renderResults(){
   }
   if(rewards.length)ui.querySelector('.result-panel .panel-lede').textContent='Desbloqueio • '+rewards.map(e=>e.name).join(' e ');
   bind();refreshController()
+  if(finalCup){
+    for(const r of top){
+      deployWings(r.group,0);submerge(r.group,0);
+      r.group.userData.body.material.emissiveIntensity=0;
+    }
+    S.award=awardShow(ui,S.gpIndex,top,S.cupScores,finishAward);
+  }
 }
 function formatTime(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0')}
 function focusTargets(){
@@ -1479,7 +1497,9 @@ function frame(now){
     if(pad.just.has(1))act('resume');
   }
   if(S.view==='opening'){front.tick(elapsed,dt);return}
+  const showing=S.award&&!document.hidden&&S.award.frame(elapsed,renderer);
   mixer.step(S,currentTrack);
+  if(showing)return;
   if(S.view==='home'){front.tick(elapsed,dt);return}
   if(S.view==='garage'){garage.draw(dt);return}
   if(S.view==='home'||S.view==='lobby')return;

@@ -81,4 +81,6 @@ for(let j=0;j<15;j++){
   launches.add(d);
 }
 assert.equal(launches.size,15);
+for(let i=0;i<18;i++){verify('goldD'+i);verify('goldH'+i)}
+assert.equal(ids.size,501);
 console.log(ids.size,'novas gravações, 32 pistas, 36 duplas, 30 réplicas por fala, contagem prioritária OK.');

@@ -533,5 +533,51 @@
       "E quem só treinou a dancinha do pódio!",
       "Segurar eu seguro. Narrar é com você!"
     ]
+  },
+  "goldD": {
+    "speaker": "Daniela",
+    "takes": [
+      "O rei do drift é o campeão! Rod!",
+      "Clydes! O troféu do Grande Prêmio é seu!",
+      "No alto do pódio, ele! Micas!",
+      "A taça vai pra casa com o Luiz!",
+      "Jeff é campeão da matilha! Ikigai off!",
+      "Deu aula nas quatro pistas! Ale é campeã!",
+      "E aí, essa galera aí! Gio é campeão!",
+      "Rápido como um raio! Zane leva a taça!",
+      "O topo do pódio é do Vodka!",
+      "Rod Pinga! Pode levantar esse troféu!",
+      "Galinha Allen no alto do pódio! Que vitória!",
+      "Micas Bu! A taça é toda sua!",
+      "Fez magia na pista! Mari Feiticeira é campeã!",
+      "Ale Natalina! O presente é o primeiro lugar!",
+      "Gio Negro conquistou o Grande Prêmio!",
+      "Zane Sabão! Escapou de todo mundo e venceu!",
+      "Luke Jesus! Uma vitória de levantar a torcida!",
+      "Bloco por bloco, Steve construiu essa vitória!"
+    ]
+  },
+  "goldH": {
+    "speaker": "Hector",
+    "takes": [
+      "Dani, até na volta de honra ele vai de lado!",
+      "Clydes largou pra entrar na história, e conseguiu!",
+      "Canalhas! Hoje o Micas vai dormir abraçado na taça!",
+      "Luiz fez cada curva parecer uma reta!",
+      "Podem ligar de novo, que o Jeff já ganhou!",
+      "Nota dez, professora! E sem precisar de recuperação!",
+      "Agora só falta cair o Pix da premiação!",
+      "Dani, eu só vi o Zane quando ele parou pra foto!",
+      "O Rod vai ter que pedir autógrafo pro filho!",
+      "Alguém explica pro Rod que a taça é de enfeite!",
+      "Hoje o galinheiro inteiro vai acordar a vizinhança!",
+      "E escondam o troféu antes que vire chocolate!",
+      "Quero ver a Mari ensinar esse feitiço pra gente!",
+      "Agora a Ale vai ter que embrulhar esse troféu!",
+      "Que campanha do Gio! A torcida não senta mais!",
+      "E agora, como é que segura a taça com essa espuma?",
+      "Foi talento, Dani! Nem precisou de milagre!",
+      "E olha que esse troféu não dá pra fabricar em casa!"
+    ]
   }
 }

@@ -1,3 +1,4 @@
+import {baseIds,editions} from './editions.js';
 import {calls} from './start-clock.js';
 import {driftTier,gearFor} from './handling.js';
 import {createCommentary} from './commentary.js';
@@ -26,14 +27,24 @@ export function createAudio(){
       playing=null;
     }
   }
+  const awardVoices=new Map();
+  function preloadWinner(index){
+    if(index<0||awardVoices.has('goldD'+index))return;
+    awardVoices.clear();
+    for(const id of ['goldD'+index,'goldH'+index]){
+      const pending=decode(id,true);
+      awardVoices.set(id,pending);
+      pending.catch(()=>awardVoices.delete(id));
+    }
+  }
   function speak(id,priority,reply){
     if(!volume.voice||muted||ctx.state!=='running'||(!priority&&(queued||playing)))return false;
     silence();
     const token=++serial;
     queued=id;
     const start=ctx.currentTime;
-    const second=reply?decode(reply,true).catch(()=>null):null;
-    (starter.get(id)??decode(id,true)).then(data=>{
+    const second=reply?(awardVoices.get(reply)??decode(reply,true)).catch(()=>null):null;
+    (starter.get(id)??awardVoices.get(id)??decode(id,true)).then(data=>{
       if(serial!==token)return;
       queued=null;
       const delay=ctx.currentTime-start;
@@ -129,6 +140,8 @@ export function createAudio(){
     if(ctx)slew(({music:songs,effects:fx,voice})[name].gain,volume[name],ctx);
     pulse(520,980,.13);
   }
+  const roster=[...baseIds,...editions.map(e=>e.id)];
+  let announced=false,ceremonyStarted=false;
   let menu=null,menuId=null;
   const themes=new Map();
   function menuMusic(id,loop=true){
@@ -149,7 +162,7 @@ export function createAudio(){
     }).catch(()=>{themes.delete(id);if(menuId===id)menuId=null});
   }
   function reset(){
-    comments.reset();
+    comments.reset();announced=ceremonyStarted=false;
     if(track){track.source.stop();track=null}
     previous={};ended=false;active=false;
   }
@@ -158,7 +171,17 @@ export function createAudio(){
     comments.step(S,circuit);
     const inRace=S.view==='race'||S.view==='results'||(S.view==='options'&&S.optionReturn==='pause');
     if(S.view==='results'){
-      menuMusic('finish-line',false);
+      if(S.award)preloadWinner(roster.indexOf(S.award.champion));
+      if(S.award?.time>=0){
+        ceremonyStarted=true;
+        menuMusic('champions',false);
+        if(!announced&&S.award.time>=S.award.announceAt){
+          announced=true;
+          const i=roster.indexOf(S.award.champion);
+          if(i>=0)speak('goldD'+i,true,'goldH'+i);
+        }
+      }else if(!ceremonyStarted)menuMusic('finish-line',false);
+      else menuMusic(null);
       if(menu)slew(menu.amp.gain,playing&&volume.voice?.34:.83,ctx,.13);
     }else menuMusic(inRace?null:['characters','garage'].includes(S.view)?'select':'home');
     const racing=S.view==='race'&&!S.paused,p=S.racers[S.selected];

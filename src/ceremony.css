@@ -1,0 +1,10 @@
+#ui.awarding>.panel,#ui.awarding>.screen-topline{display:none!important}
+.cup-film{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#020914db,transparent 21% 68%,#030b19ec);color:white;padding:5vh 5vw;letter-spacing:.13em;font:900 clamp(13px,1.7vw,21px) Nunito,sans-serif;text-transform:uppercase}
+.cup-film header{color:#ffdb76}
+.cup-film article{position:absolute;left:5vw;bottom:7vh;border-left:.28em solid var(--medal);padding:.25em 1em;text-shadow:0 2px 9px #000}
+.cup-film strong{font:italic 900 clamp(32px,min(8vw,10vh),108px)/.98 'Barlow Condensed';letter-spacing:0;display:block;max-width:63vw;overflow-wrap:anywhere}
+.cup-film article span{color:var(--medal)}
+.cup-film button{position:absolute;right:4vw;bottom:7vh;pointer-events:auto;padding:10px 18px;border:1px solid #dbefffaa;background:#031126bb;color:white;font:900 15px Nunito,sans-serif;cursor:pointer;border-radius:22px}
+.cup-film button:hover{border-color:#ffde80;color:#ffde80}
+.cup-film i{position:absolute;left:0;bottom:0;width:100%;height:4px;background:#ffd674;transform-origin:left}
+@media(orientation:portrait){.cup-film article{bottom:16vh}.cup-film strong{max-width:80vw}.cup-film button{bottom:5vh}}
