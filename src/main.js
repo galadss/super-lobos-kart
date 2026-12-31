@@ -1395,7 +1395,7 @@ function updateCamera(dt){
   }
   sky.position.copy(camera.position);
   trackWorld.view(camera,S.view!=='race',S.economy);
-  trackWorld.update(camera,S.view==='race'?S.time:S.pan);
+  trackWorld.update(camera,S.view==='race'?S.time:S.pan,S.view==='race'?S.racers:[],S.view==='race'?9-S.countdown:0);
   moonLight.position.copy(camera.position).addScaledVector(skyMaterial.uniforms.sunDir.value,52);
   moonLight.target.position.copy(camera.position);if(!moonLight.target.parent)scene.add(moonLight.target);
 }

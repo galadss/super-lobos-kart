@@ -1,3 +1,4 @@
+import {createWater} from './water.js';
 import {inGap,airTarget} from './air-crossing.js';
 import {solids,roadIndex,roadSweep} from './world-contact.js';
 import {makeGates} from './checkpoints.js';
@@ -187,7 +188,7 @@ function markings(parent,track,shortcut,{light,dark,edge}){
   instanceBoxes(parent,accent,edge);
 }
 
-function terrain(parent,track,shortcut,theme) {
+function terrain(parent,track,shortcut,theme,water) {
   const points=track.samples.slice();
   const steps=Math.ceil(track.samples.length*(shortcut.exit-shortcut.entry));
   for(let i=0;i<=steps;i++)points.push(shortcut.sample(i/steps));
@@ -235,6 +236,7 @@ function terrain(parent,track,shortcut,theme) {
   if(track.biome==='space'){
     mesh.material.color.set('#241554');mesh.material.emissive.set('#160b38');
   }
+  if(track.theme==='sea'){mesh.material.dispose();mesh.material=water.material(track.biome==='deep'?'floor':'sea')}
   tileSurface(parent,geo,mesh.material);
   // A long flight can go beyond the detail tiles. Extend the visible valley
   // floor beyond maximum flight range, without enclosing the play area.
@@ -370,7 +372,7 @@ function pickupPanel() {
 export function buildCircuitWorld(track,scene) {
   const root=new THREE.Group(),random=seededRandom(track.seed+10000),theme=themes[track.theme];
   root.name=track.name;scene.add(root);
-  const shortcut=makeShortcut(track),landscape=terrain(root,track,shortcut,theme);
+  const shortcut=makeShortcut(track),water=createWater(track),landscape=terrain(root,track,shortcut,theme,water);
   const paint={
     road:asphalt(material(theme.road,track.theme==='sea'?.21:track.loops.length?.27:.025),track),edge:material(theme.edge,.18),
     light:material('#e6f4ff',track.loops.length?.25:0),dark:material(theme.dark)
@@ -431,9 +433,10 @@ export function buildCircuitWorld(track,scene) {
     decorate(root,track,landscape,random);
     if(track.theme!=='sky')mountainRanges(root,track,landscape,random);
   }
-  const effects=buildEffects(root,track,landscape,random),hoops=[];
-  function update(camera,time){
-    effects(camera,time);
+  const effects=buildEffects(root,track,landscape,random,water),hoops=[];
+  function update(camera,time,racers,intro=0){
+    water.update(time+intro,racers);
+    effects(camera,time+intro);
     for(const {holder,ring} of hoops){
       const p=airTarget(ring,time);
       holder.position.set(p.x,p.y,p.z);

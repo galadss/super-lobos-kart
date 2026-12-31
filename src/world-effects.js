@@ -1,3 +1,4 @@
+import {swim} from './water.js';
 import * as T from 'three';
 const tau=Math.PI*2;
 const vec=(...v)=>new T.Vector3(...v);
@@ -10,7 +11,7 @@ function surface(track,d,x,h){
   const p=track.sample(track.phaseForUnits(d),x),a=p.pitch||0;
   return [p.x-Math.sin(p.yaw)*Math.sin(a)*h,p.y+Math.cos(a)*h,p.z-Math.cos(p.yaw)*Math.sin(a)*h];
 }
-function ribbons(root,track){
+function ribbons(root,track,water){
   const batches=new Map(),H=8.4;
   function quad(color,a,b,c,d){
     if(!batches.has(color))batches.set(color,[]);
@@ -61,31 +62,29 @@ function ribbons(root,track){
         const p=arc(k,8),a=track.sample((start+k/sections*(end-start))*tau);
         return [p[0]+Math.cos(a.yaw)*x,Math.max(p[1]+2,1.2),p[2]-Math.sin(a.yaw)*x];
       };
-      quad(i%5?'water':'wave',roof(i,-55),roof(i,55),roof(i+1,-55),roof(i+1,55));
+      for(let x=-55;x<55;x+=5)quad('roof',roof(i,x),roof(i,x+5),roof(i+1,x),roof(i+1,x+5));
     }
   }
   for(const [from,to,level] of track.dives){
-    const n=Math.ceil((to-from)*track.length/6);
+    const n=Math.ceil((to-from)*track.length/3);
     const bank=(i,x)=>{
       const p=track.sample((from+(to-from)*i/n)*tau,x);
       return [p.x,level+.09*Math.sin(i*1.7),p.z];
     };
-    for(let i=0;i<n;i++)quad(i%6?'lake':'foam',bank(i,-47),bank(i,47),bank(i+1,-47),bank(i+1,47));
+    for(let i=0;i<n;i++)for(let x=-48;x<48;x+=3)quad('lake',bank(i,x),bank(i,x+3),bank(i+1,x),bank(i+1,x+3));
   }
   for(const [name,vertices] of batches){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-    const liquid={glass:'#03bdf9',water:'#1282a9',wave:'#2aafc2',lake:'#0ea6c4',foam:'#63e6fa'}[name];
-    const mat=new T.MeshBasicMaterial({color:liquid||name,side:T.DoubleSide,toneMapped:false,
-      transparent:!!liquid,opacity:name==='glass'?.19:name==='lake'||name==='foam'?.46:.81,depthWrite:!liquid});
+    const mat=name==='roof'||name==='lake'?water.material(name):new T.MeshBasicMaterial({color:name==='glass'?'#03bdf9':name,side:T.DoubleSide,toneMapped:false,transparent:name==='glass',opacity:name==='glass'?.19:1,depthWrite:name!=='glass'});
     const panel=mesh(root,geo,mat);
     if(['glass','#54fff7','#164364','#3bfff6','#427d9a'].includes(name))panel.userData.solid='roof';
     if(name==='#153160')panel.userData.solid='rail';
   }
 }
 // Instanced low-poly scenery. One draw call per shape regardless of circuit size.
-function scatter(root){
-  const moving=[],sets=new Map(),dummy=new T.Object3D();
+function scatter(root,clock){
+  const sets=new Map(),dummy=new T.Object3D();
   const add=(kind,p,scale,color,yaw=0,roll=0,pitch=0)=>{
     if(!sets.has(kind))sets.set(kind,[]);
     dummy.position.copy(p);dummy.rotation.set(pitch,yaw,roll,'YXZ');dummy.scale.set(...scale);dummy.updateMatrix();
@@ -96,14 +95,16 @@ function scatter(root){
       const geometry=kind==='stone'?new T.IcosahedronGeometry(1,0):(kind==='cone'||kind==='tail')?new T.ConeGeometry(1,1,7):kind==='block'?new T.BoxGeometry():new T.SphereGeometry(1,9,6);
       const material=temporary(new T.MeshStandardMaterial({flatShading:true,roughness:.68,
         emissive:kind==='bubble'?0x18aac7:0,transparent:kind==='bubble',opacity:kind==='bubble'?.68:1}));
+      if(kind==='tail')geometry.rotateX(Math.PI/2).translate(0,0,-1.7);
+      if(kind==='eye')geometry.translate(0,1,5.5);
+      if(['bubble','fish','tail','eye'].includes(kind))swim(material,kind,clock);
       const group=new T.InstancedMesh(geometry,material,rows.length);
       rows.forEach(([matrix,color],i)=>{group.setMatrixAt(i,matrix);group.setColorAt(i,color)});
       if(kind==='stone'||kind==='cone'||kind==='block')group.userData.solid='land';
       root.add(group);
-      if(kind==='bubble'||kind==='fish'||kind==='tail')moving.push({group,bubbles:kind==='bubble'});
     }
   };
-  return {add,finish,moving};
+  return {add,finish};
 }
 function aquatic(track,random,add){
   const deep=track.biome==='deep';
@@ -135,8 +136,8 @@ function aquatic(track,random,add){
         const v=vec(x+random()*5,y+3+random()*6,z+random()*7);
         const a=yaw+side*1.3;
         add('fish',v,[.53,.74,1.65],k%3?'#fed346':'#fb714f',a);
-        add('tail',v.clone().add(vec(-Math.sin(a)*1.75,0,-Math.cos(a)*1.75)),[.95,1,.22],'#ff7336',a,0,Math.PI/2);
-        add('fish',v.clone().add(vec(Math.sin(a),.2,Math.cos(a))),[.47,.21,.2],'#06293b',a);
+        add('tail',v,[.32,1.05,1.05],'#ff7336',a);
+        add('eye',v,[.44,.19,.2],'#06293b',a);
       }
       if(deep&&j%6===0){
         for(const s of [-1,1]){
@@ -186,9 +187,9 @@ function cosmos(root,track,random,add,horizon){
     add('stone',vec(p.x,p.y-35+random()*64,p.z),[r,r*.7,r],i%5?'#655789':'#956a78',random()*tau,random()*tau);
   }
 }
-export function buildEffects(root,track,land,random){
-  ribbons(root,track);
-  const {add,finish,moving}=scatter(root);
+export function buildEffects(root,track,land,random,water){
+  ribbons(root,track,water);
+  const {add,finish}=scatter(root,water.time);
   const horizon=new T.Group();
   if(track.biome==='space'){
     root.add(horizon);cosmos(root,track,random,add,horizon);
@@ -207,6 +208,6 @@ export function buildEffects(root,track,land,random){
   finish();
   return (camera,time)=>{
     if(horizon.parent)horizon.position.copy(camera.position);
-    for(const {group,bubbles} of moving)group.position.y=bubbles?Math.sin(time*.86)*1.8:Math.sin(time*1.3)*.33;
+    if(horizon.parent)horizon.rotation.y=time*.009;
   };
 }
