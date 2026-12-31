@@ -44,5 +44,17 @@ export function booth(){
   function strategy(index){
     return [pick(Array.from({length:8},(_,i)=>'ask'+i)),'tips'+index];
   }
-  return {remember,location,duel,strategy,reply:id=>id===1?null:pick(replies(id))};
+  const starts=[];
+  function launch(rank,speed){
+    // Keep a separate history: ordinary commentary must not evict the last starts.
+    const range=(a,b)=>Array.from({length:b-a},(_,i)=>a+i);
+    const special=speed<.3?range(0,3):rank===1?range(3,8):rank>=7?range(8,12):[];
+    const fresh=special.filter(i=>!starts.includes(i));
+    const common=range(12,30).filter(i=>!starts.includes(i));
+    const pool=fresh.length&&(speed<.3||Math.random()<.55)?fresh:common;
+    const i=pool[Math.floor(Math.random()*pool.length)];
+    starts.push(i);if(starts.length>14)starts.shift();
+    return ['launchD'+i,'launchH'+i];
+  }
+  return {remember,location,duel,strategy,launch,reply:id=>id===1?null:pick(replies(id))};
 }

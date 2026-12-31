@@ -131,7 +131,7 @@ export function createAudio(){
   }
   let menu=null,menuId=null;
   const themes=new Map();
-  function menuMusic(id){
+  function menuMusic(id,loop=true){
     if(id===menuId)return;
     menuId=id;
     if(menu){
@@ -144,7 +144,7 @@ export function createAudio(){
     const pending=themes.get(id);
     pending.then(data=>{
       if(menuId!==id||menu)return;
-      menu=sound(data,songs,0,true);
+      menu=sound(data,songs,0,loop);
       slew(menu.amp.gain,.77,ctx,.1);
     }).catch(()=>{themes.delete(id);if(menuId===id)menuId=null});
   }
@@ -157,7 +157,10 @@ export function createAudio(){
     if(!ctx||document.hidden)return;
     comments.step(S,circuit);
     const inRace=S.view==='race'||S.view==='results'||(S.view==='options'&&S.optionReturn==='pause');
-    menuMusic(inRace?null:['characters','garage'].includes(S.view)?'select':'home');
+    if(S.view==='results'){
+      menuMusic('finish-line',false);
+      if(menu)slew(menu.amp.gain,playing&&volume.voice?.34:.83,ctx,.13);
+    }else menuMusic(inRace?null:['characters','garage'].includes(S.view)?'select':'home');
     const racing=S.view==='race'&&!S.paused,p=S.racers[S.selected];
     if(!racing||!p){
       if(active){

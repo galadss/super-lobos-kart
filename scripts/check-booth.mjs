@@ -70,4 +70,15 @@ for(const online of [true,false]){
   state.countdown=1;skipTour(state);assert.equal(state.countdown,1);
 }
 assert.equal(ids.size,405);
+for(let i=0;i<30;i++){verify('launchD'+i);verify('launchH'+i)}
+const launches=new Set();
+for(let j=0;j<15;j++){
+  c.reset();log.length=0;
+  S.countdown=3;S.time=0;tick();S.countdown=0;tick();
+  S.time=2.3;tick();S.time=2.7;tick();
+  const [d,,h]=log.at(-1);
+  assert(d.startsWith('launchD')&&h===d.replace('D','H')&&Number(d.slice(7))>=12);
+  launches.add(d);
+}
+assert.equal(launches.size,15);
 console.log(ids.size,'novas gravações, 32 pistas, 36 duplas, 30 réplicas por fala, contagem prioritária OK.');

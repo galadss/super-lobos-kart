@@ -10,11 +10,11 @@ lines.forEach(([key,rider],i)=>{
 
 export function createCommentary(play,stop){
   const voices=booth();
-  let nextDuel=8,asked=false;
+  let nextDuel=8,asked=false,opening=true;
   let last,ready=0,done=false,recent=[],lastPass=-99,lastWall=-99,lastSteal=-99;
   let startedFirst=false,led=false,divedSecond=false,previousTurn=0,lastBanana=-99;
   function reset(){
-    nextDuel=8;asked=false;stop();last=null;ready=0;done=false;lastPass=lastWall=lastSteal=-99;
+    nextDuel=8;asked=false;opening=true;stop();last=null;ready=0;done=false;lastPass=lastWall=lastSteal=-99;
     startedFirst=led=divedSecond=false;previousTurn=0;lastBanana=-99;
   }
   function step(S,track){
@@ -95,10 +95,14 @@ export function createCommentary(play,stop){
     if(rank!==1)led=false;
     if(p.laps>prev.lap&&p.laps===2){call(['lap3'],true);return}
     if(last.ko&&!prev.ko){
-      add(prev.off,'fall');add(prev.air&&prev.trick,'trickKO');add(true,'ko');
+      opening=false;add(prev.off,'fall');add(prev.air&&prev.trick,'trickKO');add(true,'ko');
       call(keys,true);ready=now+2.8;return;
     }
     if(last.ko)return;
+    if(opening&&now>=2.25&&now<4.5){
+      if(exchange(voices.launch(rank,p.speed)))opening=false;
+      return;
+    }
     if(prev.items.includes('Banana')&&!p.items.includes('Banana'))lastBanana=now;
     if(signal){
       add(true,signal);
@@ -108,8 +112,6 @@ export function createCommentary(play,stop){
     }
     add(prev.ko,'respawn');
     add(p.laps>prev.lap&&p.laps===1,'lap2');
-    add(now>=1.6&&prev.time<1.6,p.speed<.3?'idle':rank===1?'launch':'start');
-    add(now>=3&&prev.time<3&&p.speed<.3,'falseStart');
     add(now>=4&&prev.time<4&&track.theme==='lava','lava');
     if(wet!==prev.wet){
       if(wet)divedSecond=rank===2;
