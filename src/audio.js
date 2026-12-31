@@ -25,12 +25,13 @@ export function createAudio(){
       playing=null;
     }
   }
-  function speak(id,priority){
+  function speak(id,priority,reply){
     if(!volume.voice||muted||ctx.state!=='running'||(!priority&&(queued||playing)))return false;
     silence();
     const token=++serial;
     queued=id;
     const start=ctx.currentTime;
+    const second=reply?decode(reply,true).catch(()=>null):null;
     decode(id,true).then(data=>{
       if(serial!==token)return;
       queued=null;
@@ -38,7 +39,19 @@ export function createAudio(){
       if(delay>(priority?2:1))return;
       playing=sound(data,voice,1,false,1,id===1?delay:0);
       playing.id=id;
-      playing.source.addEventListener('ended',()=>{if(serial===token)playing=null});
+      playing.source.addEventListener('ended',async()=>{
+        if(serial!==token)return;
+        playing=null;
+        if(!second)return;
+        queued=reply;
+        const [answer]=await Promise.all([second,new Promise(resolve=>setTimeout(resolve,145))]);
+        if(serial!==token)return;
+        queued=null;
+        if(!answer||muted||!volume.voice||document.hidden||ctx.state!=='running')return;
+        playing=sound(answer,voice,1);
+        playing.id=reply;
+        playing.source.addEventListener('ended',()=>{if(serial===token)playing=null});
+      });
     }).catch(()=>{if(serial===token)queued=null});
     return true;
   }

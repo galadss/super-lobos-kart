@@ -1,3 +1,4 @@
+import {booth} from './booth.js';
 import {lines} from './voice-lines.js';
 
 const pool=new Map();
@@ -7,10 +8,12 @@ lines.forEach(([key,rider],i)=>{
 });
 
 export function createCommentary(play,stop){
+  const voices=booth();
+  let nextDuel=8,trackDue=true;
   let last,ready=0,done=false,recent=[],lastPass=-99,lastWall=-99,lastSteal=-99;
   let startedFirst=false,led=false,divedSecond=false,previousTurn=0,lastBanana=-99;
   function reset(){
-    stop();last=null;ready=0;done=false;lastPass=lastWall=lastSteal=-99;
+    nextDuel=8;trackDue=true;stop();last=null;ready=0;done=false;lastPass=lastWall=lastSteal=-99;
     startedFirst=led=divedSecond=false;previousTurn=0;lastBanana=-99;
   }
   function step(S,track){
@@ -51,10 +54,18 @@ export function createCommentary(play,stop){
       const named=choices.filter(x=>x.rider);
       if(named.length&&Math.random()<.72)choices=named;
       const {id}=choices[Math.floor(Math.random()*choices.length)];
-      if(play(id,priority)){
+      const reply=voices.reply(id);
+      if(play(id,priority,reply)){
+        if(reply)voices.remember(reply);
         recent.push(id);if(recent.length>12)recent.shift();
         ready=now+6+Math.random()*3;
       }
+    }
+    function exchange([first,second]){
+      if(!play(first,false,second))return false;
+      voices.remember(first,second);
+      ready=now+9+Math.random()*3;
+      return true;
     }
     if(done)return;
     if(S.view==='results'||p.finished){
@@ -65,7 +76,11 @@ export function createCommentary(play,stop){
       return;
     }
     if(S.countdown>0){
-      if(!prev&&S.countdown>5.7)call(['grid']);
+      if(!prev&&S.countdown>5.7){
+        if(Number.isInteger(track.index)&&S.countdown>8.5&&Math.random()<.55)
+          trackDue=!exchange(voices.location(track.index));
+        else call(['grid']);
+      }
       if(S.countdown<=3&&(prev?.count??4)>3){call(['count'],true);ready=1.5}
       return;
     }
@@ -157,7 +172,20 @@ export function createCommentary(play,stop){
       add(turn<.08&&prev.turn>.3&&p.speed>3,'straight');
       add(p.speed<.5&&now>5,'slow','idle');
     }
-    if(now>=ready&&keys.length)call(keys);
+    if(now<ready)return;
+    if(trackDue&&Number.isInteger(track.index)&&now>8){
+      if(exchange(voices.location(track.index))){trackDue=false;return}
+      if(now>20)trackDue=false;
+    }
+    if(now>=nextDuel&&!last.ko&&p.speed>1){
+      const rivals=near.filter(r=>!r.finished&&r.speed>1)
+        .sort((a,b)=>pos.distanceToSquared(a.group.position)-pos.distanceToSquared(b.group.position));
+      for(const rival of rivals){
+        const pair=voices.duel(p.rider,rival.rider);
+        if(pair&&exchange(pair)){nextDuel=now+22;return}
+      }
+    }
+    if(keys.length)call(keys);
   }
   return {step,reset};
 }
