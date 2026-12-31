@@ -40,7 +40,7 @@ export function specialBody(b,e){
     disk(dark,x,y,z-.15,r*.74,.04);
     disk(light,x,y,z-.18,r*.48,.035);
   }
-  const trim=[null,chrome,'#ffc321',gold,pink,gold,'#af52ff','#ff8299'][e.edition];
+  const trim=[null,chrome,'#ffc321',gold,pink,gold,'#af52ff','#ff8299',chrome][e.edition];
   shell(ink,[[-1.42,.53,.24,.39],[-1,.71,.17,.42],[.96,.69,.17,.42],[1.46,.43,.24,.36]]);
   for(const z of [-1,1]){
     const rear=z<0, r=rear?.405:.35, t=rear?.245:.2;
@@ -62,6 +62,28 @@ export function specialBody(b,e){
   box(ink,0,.68,-.58,.86,.77,.2,-.16);
   pipe(chrome,.042,[0,.38,.78],[0,1.085,.37]);
   switch(e.id){
+    case 'luke_jesus':{
+      const oak='#683523',edge='#412018',grain='#e49c5b',ivory='#fff0d7';
+      shell(oak,[[-1.41,.54,.29,.76],[-.85,.72,.22,.86],[.38,.75,.22,.52],[1.41,.61,.27,.5]]);
+      for(let j=-3;j<=3;j++)box(j%2?c:'#c6804b',j*.17,.52,1.02,.16,.065,.84);
+      box(edge,0,.35,1.49,1.55,.21,.17);
+      box(c,0,.38,1.57,1.48,.145,.06);
+      sides(s=>{
+        pipe(c,.086,[s*.51,.75,-1.25],[s*.72,.74,-.42],[s*.77,.54,.45],[s*.59,.47,1.41]);
+        pipe(oak,.075,[s*.45,.49,1.31],[s*.44,.73,.96],[s*.38,.74,.58]);
+        box(ivory,s*.69,.49,0,.15,.26,.63);
+        box('#941d34',s*.69,.5,0,.17,.28,.15,-.38);
+        disk(chrome,s*.58,.36,-1.41,.21,.25);
+        disk(ink,s*.58,.36,-1.55,.15,.04);
+        disk(chrome,s*.6,.38,1.61,.08,.03);
+      });
+      // Round timber across the stern, with binding hoops and growth rings.
+      disk(edge,0,.68,-1.08,.74,.75);
+      for(const z of [-.83,-1.31])disk('#b37b48',0,.68,z,.78,.074);
+      for(const [i,col] of [c,grain,oak,grain,c].entries())
+        disk(col,0,.68,-1.46-i*.013,.64-i*.126,.025);
+      break;
+    }
     case 'rod_pinga':{
       shell('#6caacf',[[-1.46,.43,.24,1.13],[-.9,.57,.19,1.24],[-.49,.65,.2,.77],[.42,.65,.2,.75],[.77,.59,.22,1.02],[1.25,.5,.26,.94],[1.56,.34,.32,.82]],.58);
       sides(s=>{

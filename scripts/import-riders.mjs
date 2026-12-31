@@ -33,5 +33,6 @@ for(const filename of readdirSync(dir)){
    save(raw,id,'tile=8x1');
    save(raw,id+'-face','crop=136:136:28:0');
  }
- if(m[2]==='kart'||m[1].endsWith('_base'))save(raw.subarray(4*n,8*n),id+'-card',m[2]==='kart'?'crop=192:192:0:32':'crop=160:226:16:15');
+ const kartCrop=id==='luke_jesus'?'crop=192:210:0:32,pad=210:210:9:0:color=black@0':'crop=192:192:0:32';
+ if(m[2]==='kart'||m[1].endsWith('_base'))save(raw.subarray(4*n,8*n),id+'-card',m[2]==='kart'?kartCrop:'crop=160:226:16:15');
 }

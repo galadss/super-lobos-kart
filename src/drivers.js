@@ -70,7 +70,7 @@ export function driverSelection(selected,trackName,edition,unlocked) {
     <div class="eyebrow">${trackName.toUpperCase()}　 /　 PILOTO</div>
     <h1>${edition?'Especiais':'Pilotos'} <button class="edition-tab" data-action="editions">${edition?'‹ Clássicos':'Especiais ›'}</button></h1>
     <div class="driver-layout">
-      <div class="driver-grid">${cards.join('')}${edition?`<div class="edition-count"><b>${editions.filter(unlocked).length} / 7</b><span>Especiais liberados</span><small>Complete conquistas para ganhar pilotos com karts exclusivos.</small></div>`:''}</div>
+      <div class="driver-grid">${cards.join('')}${edition?`<div class="edition-count"><b>${editions.filter(unlocked).length} / ${editions.length}</b><span>Liberados</span><small>Ganhe pilotos com conquistas.</small></div>`:''}</div>
       <aside class="driver-inspector">
         <div class="inspector-portrait">
           <img src="/riders/${riderId(selected,edition)}-card.webp" alt="Retrato de ${driver.name}">

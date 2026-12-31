@@ -10,7 +10,7 @@ import {fitKit} from '../src/kart-kit.js';
 import {riderPlane,faceCamera} from '../src/rider.js';
 
 const ids=[...baseIds,...editions.map(e=>e.id)];
-assert.equal(new Set(ids).size,16);
+assert.equal(new Set(ids).size,17);
 for(const id of ids)for(const file of ['','-card','-face'])assert(existsSync('public/riders/'+id+file+'.webp'));
 const kart=new T.Group(),pilot=riderPlane(),camera=new T.PerspectiveCamera();
 kart.add(pilot);
@@ -84,5 +84,5 @@ for(const e of editions){
  fitKit(group,e.color,locked);
  assert(signature.visible&&group.userData.sections.every(s=>s.meshes.every(m=>!m.visible)));
 }
-assert.equal(geometry.size,7);
-console.log('16 pilotos, 8 direções, 7 conquistas persistentes e karts exclusivos OK.');
+assert.equal(geometry.size,editions.length);
+console.log('17 pilotos, 8 direções, 8 conquistas persistentes e karts exclusivos OK.');
