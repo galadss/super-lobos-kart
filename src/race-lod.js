@@ -1,5 +1,5 @@
 import {blinkOff} from './knockout.js';
-import {reach} from './visibility.js';
+import {reach,fullDetail} from './visibility.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -30,14 +30,16 @@ export function racingDetail(scene,group,tint){
   proxy.visible=shadow.visible=false;
   scene.add(proxy,shadow);
   let distant=false;
-  return function update(r,camera,low){
+  return function update(r,camera,low,player){
     if(r&&(blinkOff(r)||(r.ejected&&r.heavyKO))){
       group.visible=proxy.visible=shadow.visible=false;
       return;
     }
     const d=r?group.position.distanceToSquared(camera.position):Infinity;
-    const limit=r?.edition?85:group.userData.immersion?48:low?23:39;
-    const simple=r&&!r.flying&&!r.ejected&&d>(limit*(distant?.88:1.06))**2;
+    const limit=r?.edition?85:group.userData.immersion?48:fullDetail;
+    const boundary=Math.max(fullDetail+(distant?0:6),limit*(distant?.88:1.06));
+    const simple=r&&r!==player&&!r.flying&&!r.ejected&&d>boundary**2&&
+      (!player||group.position.distanceToSquared(player.group.position)>boundary**2);
     distant=!!simple;
     proxy.visible=!!(simple&&d<(low?reach.economy:reach.race)**2);
     if(r)group.visible=!simple;

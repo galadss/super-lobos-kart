@@ -124,8 +124,8 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
 
 function instanceBoxes(parent,items,mat,solid) {
   if(!items.length)return;
-  // Paint is a single face, including on inverted loops. Do not submit
-  // hidden sides or bottoms for thousands of non-colliding lane markings.
+  // Keep the original raised paint nearby. In the distance only its top
+  // face is needed, aligned at the same height even on inverted loops.
   if(!solid){
     const flat=items.filter(o=>o.size[1]<=.08);
     if(flat.length&&flat.length<items.length){
@@ -135,8 +135,8 @@ function instanceBoxes(parent,items,mat,solid) {
     }
   }
   const painted=!solid&&items[0].size[1]<=.08;
-  const shape=painted?new THREE.PlaneGeometry().rotateX(-Math.PI/2).translate(0,.5,0):new THREE.BoxGeometry();
-  const mesh=new THREE.InstancedMesh(shape,mat,items.length);
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),mat,items.length);
+  if(painted)mesh.userData.coarse=new THREE.PlaneGeometry().rotateX(-Math.PI/2).translate(0,.5,0);
   mesh.userData.paint=painted;
   mesh.userData.solid=solid;
   const dummy=new THREE.Object3D();

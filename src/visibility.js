@@ -49,7 +49,7 @@ function tileBatch(mesh){
   index.setUsage(T.DynamicDrawUsage);
   mesh.frustumCulled=false;
   for(const patch of patches)patch.bounds.expandByScalar(patch.motion?14:1);
-  return (planes,eye,range,low)=>{
+  return (planes,eye,range,low,focus)=>{
     let changed=false;
     for(const patch of patches){
       const {bounds}=patch,d=bounds.distanceToPoint(eye);
@@ -62,7 +62,9 @@ function tileBatch(mesh){
         visible=n.x*(n.x>0?bounds.max.x:bounds.min.x)+n.y*(n.y>0?bounds.max.y:bounds.min.y)
           +n.z*(n.z>0?bounds.max.z:bounds.min.z)+c>=-slack;
       }
-      const next=!visible?0:patch.far&&d>(low?125:210)*(patch.state===2?.87:1)?2:1;
+      const simplify=visible&&patch.far&&d>(low?125:210)*(patch.state===2?.87:1)
+        &&bounds.distanceToPoint(focus)>fullDetail+refresh;
+      const next=!visible?0:simplify?2:1;
       if(next!==patch.state){changed=true;patch.state=next}
     }
     if(!changed)return;
@@ -82,6 +84,9 @@ function tileBatch(mesh){
 // Draw distances are in world units (three metres each). Camera far = 650.
 // Keep the terrain beyond the last props and the exp² haze at their cutoff.
 export const reach={race:550,economy:440,menu:275};
+// 120 m at game scale. Include the full movement budget between refreshes.
+export const fullDetail=40;
+const refresh=4;
 // One active track per renderer. Cached materials must not retain a
 // reference to a disposed circuit. Fade radially, including screen corners.
 const horizon={value:reach.race},patched=new WeakSet();
@@ -136,19 +141,22 @@ function createBank(root,mesh){
     if(!attribute)return;
     attribute.clearUpdateRanges();attribute.addUpdateRange(0,n*attribute.itemSize);attribute.needsUpdate=true;
   }
-  return (planes,eye,range,focal)=>{
+  return (planes,eye,range,focal,focus)=>{
     for(const out of streams)out.n=0;
     outer:for(let i=0;i<count;i++){
       const {center,radius}=parts[i],d2=center.distanceToSquared(eye);
       if(d2>(range+radius)**2)continue;
       const distance=Math.sqrt(d2);
-      if(parts[i].paintWidth&&distance>Math.max(118,parts[i].paintWidth*focal*38))continue;
+      const protectedRadius=fullDetail+refresh+radius;
+      const close=distance<=protectedRadius||center.distanceToSquared(focus)<=protectedRadius**2;
+      if(!close&&parts[i].paintWidth&&distance>Math.max(118,parts[i].paintWidth*focal*38))continue;
       // Conservative padding covers motion before the next CPU refresh.
       const slack=radius+7+distance*.055;
       for(let k=0;k<6;k++)if(planes[k].distanceToPoint(center)<-slack)continue outer;
       if(low){
-        const threshold=T.MathUtils.clamp(radius*focal,48,175);
-        lod[i]=+(distance>threshold*(lod[i]?.89:1.09));
+        const threshold=mesh.userData.paint?53:T.MathUtils.clamp(radius*focal,48,175);
+        const boundary=Math.max(protectedRadius+(lod[i]?0:8),threshold*(lod[i]?.89:1.09));
+        lod[i]=+(!close&&distance>boundary&&center.distanceToSquared(focus)>boundary**2);
       }
       const out=streams[lod[i]],j=out.n++;
       if(out.ids[j]===i)continue;
@@ -178,17 +186,20 @@ export function viewDistance(root){
   const update=banks.map(mesh=>createBank(root,mesh));
   const last=new T.Vector3(Infinity,0,0),rotation=new T.Quaternion(),frustum=new T.Frustum();
   let previous=0,aspect=0,fov=0;
-  return (cam,menu,low,dt=1)=>{
+  const lastFocus=new T.Vector3();
+  return (cam,menu,low,dt=1,focus=cam.position)=>{
     const target=menu?reach.menu:low?reach.economy:reach.race,p=cam.position;
     const d=previous>target&&!menu?Math.max(target,previous-150*dt):target;
     horizon.value=d;
-    if(previous===d&&aspect===cam.aspect&&Math.abs(fov-cam.fov)<.6&&p.distanceToSquared(last)<16&&
+    if(previous===d&&aspect===cam.aspect&&Math.abs(fov-cam.fov)<.6&&p.distanceToSquared(last)<refresh**2&&
+        focus.distanceToSquared(lastFocus)<refresh**2&&
         Math.abs(cam.quaternion.dot(rotation))>.99992)return;
+    lastFocus.copy(focus);
     previous=d;last.copy(p);rotation.copy(cam.quaternion);aspect=cam.aspect;fov=cam.fov;
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
     const focal=(low||menu?21:32)*cam.projectionMatrix.elements[5];
-    for(const draw of tiles)draw(frustum.planes,p,d,low);
-    for(const repack of update)repack(frustum.planes,p,d,focal);
+    for(const draw of tiles)draw(frustum.planes,p,d,low,focus);
+    for(const repack of update)repack(frustum.planes,p,d,focal,focus);
   };
 }
