@@ -1,4 +1,5 @@
 import {driftTier,gearFor} from './handling.js';
+import {createCommentary} from './commentary.js';
 
 const levels=[0,.25,.5,.75,1];
 function read(key,fallback){
@@ -12,13 +13,41 @@ const clips=['engine','skid','crash','jet','trick','crowd'];
 const slew=(param,v,ctx,delay=.048)=>param.setTargetAtTime(v,ctx.currentTime,delay);
 
 export function createAudio(){
-  const volume={music:read('music',.5),effects:read('effects',.75)};
+  const volume={music:read('music',.5),effects:read('effects',.75),voice:read('voice',1)};
+  let voice,playing,queued,serial=0;
+  const comments=createCommentary(speak,silence);
+  function silence(){
+    if(!playing&&!queued)return;
+    serial++;queued=null;
+    if(playing){
+      slew(playing.amp.gain,0,ctx,.008);
+      playing.source.stop(ctx.currentTime+.04);
+      playing=null;
+    }
+  }
+  function speak(id,priority){
+    if(!volume.voice||muted||ctx.state!=='running'||(!priority&&(queued||playing)))return false;
+    silence();
+    const token=++serial;
+    queued=id;
+    const start=ctx.currentTime;
+    decode(id,true).then(data=>{
+      if(serial!==token)return;
+      queued=null;
+      const delay=ctx.currentTime-start;
+      if(delay>(priority?2:1))return;
+      playing=sound(data,voice,1,false,1,id===1?delay:0);
+      playing.id=id;
+      playing.source.addEventListener('ended',()=>{if(serial===token)playing=null});
+    }).catch(()=>{if(serial===token)queued=null});
+    return true;
+  }
   let master,muted=false;
   let ctx,fx,songs,engine,skid,track,requested=-1,loaded=-1,buffer;
   let previous={},active=false,ended=false,lastCrash=-1;
   const bank=new Map();
-  async function decode(id){
-    const res=await fetch('./audio/'+id+'.ogg');
+  async function decode(id,speech=false){
+    const res=await fetch((speech?'./voice/':'./audio/')+id+'.ogg');
     if(!res.ok)throw Error('Áudio '+id+' indisponível');
     return ctx.decodeAudioData(await res.arrayBuffer());
   }
@@ -41,6 +70,7 @@ export function createAudio(){
       const limiter=ctx.createDynamicsCompressor();
       limiter.threshold.value=-7;limiter.ratio.value=8;master=gain(ctx.destination,muted?0:1);limiter.connect(master);
       fx=gain(limiter,volume.effects);songs=gain(limiter,volume.music);
+      voice=gain(limiter,volume.voice);
       for(const id of clips)decode(id).then(data=>{
         bank.set(id,data);
         if(id==='engine')engine=sound(data,fx,0,true);
@@ -78,7 +108,7 @@ export function createAudio(){
   function cycle(name){
     volume[name]=levels[(levels.indexOf(volume[name])+1)%levels.length];
     try{localStorage.setItem('slk-'+name,volume[name])}catch{}
-    if(ctx)slew((name==='music'?songs:fx).gain,volume[name],ctx);
+    if(ctx)slew(({music:songs,effects:fx,voice})[name].gain,volume[name],ctx);
     pulse(520,980,.13);
   }
   let menu=null,menuId=null;
@@ -101,11 +131,13 @@ export function createAudio(){
     }).catch(()=>{themes.delete(id);if(menuId===id)menuId=null});
   }
   function reset(){
+    comments.reset();
     if(track){track.source.stop();track=null}
     previous={};ended=false;active=false;
   }
-  function step(S){
+  function step(S,circuit){
     if(!ctx||document.hidden)return;
+    comments.step(S,circuit);
     const inRace=S.view==='race'||S.view==='results'||(S.view==='options'&&S.optionReturn==='pause');
     menuMusic(inRace?null:['characters','garage'].includes(S.view)?'select':'home');
     const racing=S.view==='race'&&!S.paused,p=S.racers[S.selected];
@@ -134,7 +166,7 @@ export function createAudio(){
       else pulse(1200,1320,.55,.35);
     }
     if(!countdown&&S.time>0&&buffer&&!track)track=sound(buffer,songs,.88,true,1,S.time);
-    if(track)slew(track.amp.gain,p.ejected?.45:.88,ctx,.19);
+    if(track)slew(track.amp.gain,playing&&volume.voice?.31:p.ejected?.45:.88,ctx,.13);
     const v=p.speed,throttle=p.throttle||0,skidding=(p.drifting&&Math.abs(p.slip)>.09)||p.spinTime>0;
     if(engine){
       const gear=gearFor(p)-1;
@@ -176,8 +208,9 @@ export function createAudio(){
   },true);
   function toggleMute(){
     muted=!muted;
+    if(muted)silence();
     if(master)slew(master.gain,muted?0:1,ctx,.012);
   }
-  return {get muted(){return muted},toggleMute,volume,cycle,play,reset,step,unlock,
+  return {get muted(){return muted},get speaking(){return playing?.id},toggleMute,volume,cycle,play,reset,step,unlock,
     status:()=>({state:ctx?.state,clips:bank.size,loaded,menu:menu&&menuId,playing:!!track&&active,engine:engine?.amp.gain.value,skid:skid?.amp.gain.value,music:track?.amp.gain.value})};
 }

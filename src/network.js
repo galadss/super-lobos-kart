@@ -16,7 +16,7 @@ export function packRace(S,done){
       r.ejected?[r.ejectionKartPosition.toArray(),r.ejectionDriverPosition.toArray()]:null]),
     c:S.crates.map(c=>round(c.respawn)),
     h:S.hazards.map(h=>[h.distance,h.lane,h.life,traps.indexOf(h.kind)]),
-    m:S.missiles.map(m=>[m.position.toArray(),m.direction.toArray(),!!m.big,m.target.index])};
+    m:S.missiles.map(m=>[m.position.toArray(),m.direction.toArray(),!!m.big,m.target.index,m.owner?.index,!!m.rear])};
 }
 
 export function readRace(S,data,pointAt,fx){
@@ -52,7 +52,7 @@ export function readRace(S,data,pointAt,fx){
   });
   S.crates.forEach((c,i)=>{c.respawn=clamp(data.c?.[i],0,6.5);c.active=!c.respawn});
   S.hazards=(data.h||[]).slice(0,64).map(([d,l,life,k])=>({position:pointAt(d,l),life,kind:traps[k]}));
-  S.missiles=(data.m||[]).slice(0,24).map(([p,d,big,index])=>({big:!!big,target:S.racers[index],position:new Vector3().fromArray(p),direction:new Vector3().fromArray(d)}));
+  S.missiles=(data.m||[]).slice(0,24).map(([p,d,big,index,owner,rear])=>({big:!!big,target:S.racers[index],owner:S.racers[owner],rear:!!rear,position:new Vector3().fromArray(p),direction:new Vector3().fromArray(d)}));
   return true;
 }
 

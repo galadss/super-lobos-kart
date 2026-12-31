@@ -532,7 +532,7 @@ function act(a){
   else if(a==='restart')startRace();
   else if(a==='pause')togglePause();
   else if(a==='toggle-shake'){S.settings.shake=!S.settings.shake;renderOptions()}
-  else if(a==='music'||a==='effects'){mixer.cycle(a);renderOptions()}
+  else if(a==='music'||a==='effects'||a==='voice'){mixer.cycle(a);renderOptions()}
   else if(a==='toggle-snow'){S.settings.snow=!S.settings.snow;renderOptions()}
 }
 function renderInfo(a){
@@ -604,7 +604,7 @@ function renderCharacters(){
   }
   bind();refreshController();
 }
-function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração no impacto</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
+function renderOptions(){const rows=controlRows();setView('options');ui.innerHTML='<div class="screen-topline"><div class="brand-mini"><span>🐺</span><b>LOBOS BRANCOS<small>AJUSTES DE CORRIDA</small></b></div><div class="controller-status">⌨ TECLADO</div></div><main class="panel content-panel options-panel"><div class="eyebrow">SISTEMA　 /　 CONTROLES E EXPERIÊNCIA</div><h1>Opções.</h1><section class="settings-grid"><div class="settings-block"><h2>CONTROLES</h2>'+rows.map(r=>'<div class="setting-row"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>').join('')+'</div><div class="settings-block"><h2>EXPERIÊNCIA</h2><button class="setting-toggle" data-action="toggle-shake"><span>Vibração no impacto</span><b>'+(S.settings.shake?'ATIVA':'DESATIVADA')+'</b></button><button class="setting-toggle" data-action="toggle-snow"><span>Neve e efeitos de drift</span><b>'+(S.settings.snow?'ATIVAS':'DESATIVADAS')+'</b></button><button class="setting-toggle" data-action="music"><span>Música</span><b>'+mixer.volume.music*100+'%</b></button><button class="setting-toggle" data-action="effects"><span>Motor e efeitos</span><b>'+mixer.volume.effects*100+'%</b></button><button class="setting-toggle" data-action="voice"><span>Narradora</span><b>'+mixer.volume.voice*100+'%</b></button><p class="settings-note">Segure o drift e vire para escolher o lado. Vire mais para fechar a curva ou contra para abrir. Solte o drift para alinhar o kart. O nitro é manual.</p></div></section><button class="back-link" data-action="back-options">'+(S.optionReturn==='pause'?'← VOLTAR À CORRIDA':'← VOLTAR AO MENU')+'</button></main>';bind();refreshController()}
 let minimap;
 function renderRaceHUD(){
   setView('race');
@@ -828,6 +828,7 @@ function updateMissiles(dt){
       powerFX.burst(m.position,'shield',target);tell(owner,'MÍSSIL REFLETIDO!');return true;
     }
     if(target.shield>0){
+      target.voiceEvent="block";
       powerFX.burst(m.position,'shield',target);
       tell(owner,'ESCUDO ABSORVEU O MÍSSIL');
     }else knockOut(target,owner,target.lane>=0?1:-1,true);
@@ -1086,6 +1087,7 @@ function updateHazards(dt){
       const dx=r.lane+roadOffset(r,S.secret)-h.lane;
       if(Math.abs(dx)>KART_WIDTH/2+(h.kind==='Pregos'?1.7:h.kind==='Óleo'?1.15:.35))continue;
       powerFX.burst(h.position,r.shield>0?'shield':'banana',r);
+      if(r.shield>0)r.voiceEvent='block';else if(h.kind==='Banana')r.voiceEvent='banana';
       if(r.shield>0)tell(r,'ESCUDO BLOQUEOU '+h.kind.toUpperCase());
       else{
         trapHit(r,h.kind,dx>=0?1:-1);
@@ -1183,6 +1185,7 @@ function stepRace(p,input,dt){
   }
   resolveCrates(S,dt,awardItem);
   stealBoxes(S,currentTrack,dt,awardItem,(thief,owner)=>{
+    thief.voiceEvent="steal";owner.voiceEvent="stolen";
     thief.feats|=feat.steal;
     tell(thief,'CAIXA ROUBADA DE '+owner.name.toUpperCase()+'!',1.25);
     tell(owner,thief.name.toUpperCase()+' ROUBOU SUA CAIXA!',1.25);
@@ -1494,7 +1497,7 @@ function frame(now){
     if(pad.just.has(0))options[S.focus]?.click();
     if(pad.just.has(1))act('resume');
   }
-  mixer.step(S);
+  mixer.step(S,currentTrack);
   if(S.view==='garage'){garage.draw(dt);return}
   if(S.view==='home'||S.view==='lobby')return;
   if(document.hidden)return;
