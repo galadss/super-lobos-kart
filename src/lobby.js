@@ -364,14 +364,16 @@ export function createLobby({ui,drivers,unlocked=()=>false,onWait=()=>{},onBack,
       finalState=null;stages=results.slice();grid=drawGrid(drivers.length);started=false;
       sendAll('go',packet());enter();
     },
-    broadcast(state){
+    broadcast(state,reliable=false){
+      if(!host||!started)return;
+      reliable=reliable||state.done;
       state.round=stages.length;
       if(state.done)finalState=state;
       const payload=JSON.stringify(['state',state]);
       for(const peer of peers.values()){
         if(!peer.ready)continue;
-        const c=!state.done&&peer.fast?.readyState==='open'?peer.fast:peer.channel;
-        if(c?.readyState==='open'&&(state.done||c.bufferedAmount<12000))c.send(payload);
+        const c=!reliable&&peer.fast?.readyState==='open'?peer.fast:peer.channel;
+        if(c?.readyState==='open'&&(reliable||c.bufferedAmount<12000))c.send(payload);
       }
     }
   };

@@ -1,16 +1,16 @@
 import {district} from './districts.js';
 import './cinematic.css';
-import {gridSeconds,shotSeconds,shots,raceLead,skipTour} from './start-clock.js';
-export function mountPreview(ui,S,track){
+import {gridSeconds,shotSeconds,shots,raceLead,canSkipTour} from './start-clock.js';
+export function mountPreview(ui,S,track,host,onSkip){
   if(S.countdown<=gridSeconds)return;
   const local=district(track.index);
   ui.insertAdjacentHTML('afterbegin',`<section class="track-preview">
     <header>SUPER LOBOS KART　 /　 CIRCUITO ${String(S.circuitIndex+1).padStart(2,'0')}</header>
     <div><small>${S.championship?'GRAND PRIX　 •　 ETAPA '+(S.round+1)+'/4':'CORRIDA'}　 •　 3 VOLTAS${track.crossings.length?'　 •　 VOO OBRIGATÓRIO':''}</small>
     <strong>${track.name}</strong><small style="color:#ffd775">${local.title} • Aros dourados favorecem ${local.items.join(" e ")}</small></div>
-    ${S.online?'':'<button type="button">Pular prévia　»</button>'}<i></i></section>`);
+    ${canSkipTour(S,host)?'<button type="button">Pular prévia　»</button>':''}<i></i></section>`);
   const skip=ui.querySelector('.track-preview button');
-  if(skip)skip.onclick=()=>skipTour(S);
+  if(skip)skip.onclick=onSkip;
 }
 export function previewCamera(cam,track,left,overlay){
   const t=Math.max(0,raceLead-left),shot=Math.min(shots-1,Math.floor(t/shotSeconds));

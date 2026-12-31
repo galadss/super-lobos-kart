@@ -76,6 +76,28 @@ try{
  for(const page of [host,guest,spectator]){
    assert.equal(await page.evaluate(()=>net.players.find(p=>p.slot===1).kit[4]),2);
  }
+ // Real room roles and preview markup, with the same host clock as the game.
+ for(const page of [host,guest,spectator]){
+   const access=await page.evaluate(async()=>{
+     const {mountPreview}=await import('/src/cinematic.js');
+     const {skipTour,raceLead}=await import('/src/start-clock.js');
+     const {packRace,playback}=await import('/src/network.js');
+     const timeline=window.clock=playback();
+     const state=window.race={online:true,countdown:raceLead,time:0,circuitIndex:28,
+       racers:Array.from({length:9},()=>({items:[]})),crates:[],hazards:[],missiles:[]};
+     timeline.push(packRace(state,false));
+     const skip=()=>{if(skipTour(state,net.host))net.broadcast(packRace(state,false),true)};
+     mountPreview(document.body,state,{index:28,name:'Teste',crossings:[]},net.host,skip);
+     if(!net.host)skip();
+     return [!!document.querySelector('.track-preview button'),state.countdown];
+   });
+   assert.deepEqual(access,[page===host,23]);
+ }
+ await host.click('.track-preview button');
+ for(const page of [guest,spectator]){
+   await page.waitForFunction(()=>window.snapshot?.count===7);
+   assert.equal(await page.evaluate(()=>{clock.push(snapshot);return clock.sample(.016).count}),7);
+ }
  await host.waitForTimeout(2300);
  assert(blocked>0);
  assert(await guest.evaluate(()=>net.slot===1));

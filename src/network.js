@@ -1,3 +1,4 @@
+import {gridSeconds} from './start-clock.js';
 import {Vector3} from 'three';
 import {angleDelta} from './handling.js';
 const values=['distance','lane','jumpY','heading','speed','trickTimer','boostTime','shield','recovery','driftTime','slideYaw','spin','spinTime','score','nitro','finishTime','ejectionSpin','stamina','slip','throttle','reserve','steals','collected','feats'];
@@ -68,7 +69,11 @@ export function playback(){
       if(!Number.isFinite(packet?.seq)||packet.seq<=lastSeq||!Number.isFinite(stamp(packet))||!Array.isArray(packet.k)||packet.k.length!==9)return false;
       const t=stamp(packet);
       if(t<lastStamp)return false;
-      if(lastStamp!=null)jitter+=.12*(Math.min(.25,Math.abs(arrival-lastArrival-(t-lastStamp)))-jitter);
+      // A host skip is a clock cut. Do not replay the discarded camera frames,
+      // even if the next fast snapshot beats the reliable one to the client.
+      if(lastStamp < -gridSeconds && t>=-gridSeconds && t-lastStamp>.2){
+        queue.length=0;time=t;jitter=0;
+      }else if(lastStamp!=null)jitter+=.12*(Math.min(.25,Math.abs(arrival-lastArrival-(t-lastStamp)))-jitter);
       lastSeq=packet.seq;lastStamp=t;lastArrival=arrival;
       queue.push(packet);
       if(queue.length>20)queue.shift();

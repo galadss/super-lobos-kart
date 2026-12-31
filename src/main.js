@@ -388,7 +388,7 @@ window.addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(e.repeat || S.view!=='race')return;
   if(e.code==='Escape'||e.code==='KeyP'){togglePause();return}
-  if(e.code==='Enter')skipTour(S);
+  if(e.code==='Enter')requestTourSkip();
   if(S.paused || S.countdown>0)return;
   if(e.code==='Space'||e.code==='KeyF')tapped.add(e.code);
   if(e.code==='KeyQ'||e.code==='Digit1')useItem(0);
@@ -562,12 +562,19 @@ function renderCharacters(){
 }
 function renderOptions(){front.options()}
 let minimap;
+function requestTourSkip(){
+  if(S.view!=='race'||ui.querySelector('#net-leave')||!skipTour(S,lobby.host))return;
+  if(S.online){
+    lobby.broadcast(packRace(S,false),true);
+    netClock=0;
+  }
+}
 function renderRaceHUD(){
   setView('race');
   const player=S.racers[S.selected];
   minimap=mountHUD(ui,player,currentTrack,S.secret,mixer,togglePause);
   mountControls(ui,useItem,tapped);
-  mountPreview(ui,S,currentTrack);
+  mountPreview(ui,S,currentTrack,lobby.host,requestTourSkip);
   if(S.online){
     const status=document.createElement('span');status.className='online-info';
     ui.querySelector('.race-interface').appendChild(status);
@@ -1197,7 +1204,7 @@ function updateRace(dt,pad){
   }
   netClock+=dt;
   if(S.countdown>0){
-    if(pad.just?.has(0))skipTour(S);
+    if(pad.just?.has(0))requestTourSkip();
     if(!client)S.countdown=Math.max(0,S.countdown-dt);
     if(S.online&&!client&&netClock>=1/25){lobby.broadcast(packRace(S,false));netClock=0}
     if(client){S.racers.forEach(placeRacer);updateReadouts(p)}
