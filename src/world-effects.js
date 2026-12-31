@@ -1,3 +1,4 @@
+import {tileSurface} from './visibility.js';
 import {swim} from './water.js';
 import * as T from 'three';
 const tau=Math.PI*2;
@@ -77,6 +78,11 @@ function ribbons(root,track,water){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
     const mat=name==='roof'||name==='lake'?water.material(name):new T.MeshBasicMaterial({color:name==='glass'?'#03bdf9':name,side:T.DoubleSide,toneMapped:false,transparent:name==='glass',opacity:name==='glass'?.19:1,depthWrite:name!=='glass'});
+    if(vertices.length>9000){
+      geo.setIndex(Array.from({length:vertices.length/3},(_,i)=>i));
+      tileSurface(root,geo,temporary(mat),['glass','#54fff7','#164364','#3bfff6','#427d9a'].includes(name)?'roof':name==='#153160'?'rail':undefined);
+      continue;
+    }
     const panel=mesh(root,geo,mat);
     if(['glass','#54fff7','#164364','#3bfff6','#427d9a'].includes(name))panel.userData.solid='roof';
     if(name==='#153160')panel.userData.solid='rail';
@@ -99,6 +105,11 @@ function scatter(root,clock){
       if(kind==='eye')geometry.translate(0,1,5.5);
       if(['bubble','fish','tail','eye'].includes(kind))swim(material,kind,clock);
       const group=new T.InstancedMesh(geometry,material,rows.length);
+      if(kind==='fish'||kind==='eye'||kind==='bubble'){
+        group.userData.coarse=new T.IcosahedronGeometry(1,0);
+        if(kind==='eye')group.userData.coarse.translate(0,1,5.5);
+      }
+      if(['bubble','fish','eye','tail'].includes(kind))group.userData.excursion=6;
       rows.forEach(([matrix,color],i)=>{group.setMatrixAt(i,matrix);group.setColorAt(i,color)});
       if(kind==='stone'||kind==='cone'||kind==='block')group.userData.solid='land';
       root.add(group);

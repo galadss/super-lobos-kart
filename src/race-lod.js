@@ -1,4 +1,5 @@
 import {blinkOff} from './knockout.js';
+import {reach} from './visibility.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -28,14 +29,17 @@ export function racingDetail(scene,group,tint){
   shadow.scale.set(1.34,1,1.77);
   proxy.visible=shadow.visible=false;
   scene.add(proxy,shadow);
+  let distant=false;
   return function update(r,camera,low){
     if(r&&(blinkOff(r)||(r.ejected&&r.heavyKO))){
       group.visible=proxy.visible=shadow.visible=false;
       return;
     }
     const d=r?group.position.distanceToSquared(camera.position):Infinity;
-    const simple=r&&!r.flying&&!r.ejected&&d>(r.edition?85:group.userData.immersion?48:low?15:39)**2;
-    proxy.visible=!!(simple&&d<(low?181:330)**2);
+    const limit=r?.edition?85:group.userData.immersion?48:low?23:39;
+    const simple=r&&!r.flying&&!r.ejected&&d>(limit*(distant?.88:1.06))**2;
+    distant=!!simple;
+    proxy.visible=!!(simple&&d<(low?reach.economy:reach.race)**2);
     if(r)group.visible=!simple;
     if(proxy.visible){
       proxy.position.copy(group.position);proxy.quaternion.copy(group.quaternion);

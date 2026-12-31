@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import {TAU,seededRandom} from './circuits.js';
 import {ROAD_HALF,LANE_CENTERS,KART_WIDTH,KART_LENGTH,gridSlot} from './road.js';
 import {makeShortcut} from './shortcut.js';
-import {OBSTACLES,getTrackModel} from './track-assets.js';
+import {OBSTACLES,getTrackModel,decorationBank} from './track-assets.js';
 
 const themes = {
   sky:{ground:'#deccfd',high:'#fffaff',road:'#674798',edge:'#ffce4a',dark:'#322750'},
@@ -124,7 +124,20 @@ function pavement(parent,track,shortcut,{road,edge,light,dark}) {
 
 function instanceBoxes(parent,items,mat,solid) {
   if(!items.length)return;
-  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,items.length);
+  // Paint is a single face, including on inverted loops. Do not submit
+  // hidden sides or bottoms for thousands of non-colliding lane markings.
+  if(!solid){
+    const flat=items.filter(o=>o.size[1]<=.08);
+    if(flat.length&&flat.length<items.length){
+      instanceBoxes(parent,flat,mat);
+      instanceBoxes(parent,items.filter(o=>o.size[1]>.08),mat);
+      return;
+    }
+  }
+  const painted=!solid&&items[0].size[1]<=.08;
+  const shape=painted?new THREE.PlaneGeometry().rotateX(-Math.PI/2).translate(0,.5,0):new THREE.BoxGeometry();
+  const mesh=new THREE.InstancedMesh(shape,mat,items.length);
+  mesh.userData.paint=painted;
   mesh.userData.solid=solid;
   const dummy=new THREE.Object3D();
   items.forEach(({p,size},i)=>{
@@ -239,6 +252,7 @@ function terrain(parent,track,shortcut,theme,water) {
     mesh.material.color.set('#241554');mesh.material.emissive.set('#160b38');
   }
   if(track.theme==='sea'){mesh.material.dispose();mesh.material=water.material(track.biome==='deep'?'floor':'sea')}
+  geo.userData.terrainStride=stride;
   tileSurface(parent,geo,mesh.material);
   // A long flight can go beyond the detail tiles. Extend the visible valley
   // floor beyond maximum flight range, without enclosing the play area.
@@ -305,12 +319,9 @@ function decorate(parent,track,{height,clear},random) {
     if(clear(p,3.8*scale))add(natural,p.x,height(p.x,p.z)-.15,p.z,yaw,scale);
   }
   for(const [id,matrices] of groups){
-    const model=getTrackModel('decor',id);
-    for(const part of model.children){
-      const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
-      mesh.userData.solid='land';mesh.userData.sharedTrackGeometry=true;
-      matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.receiveShadow=true;parent.add(mesh);
-    }
+    const mesh=decorationBank(id,matrices.length);
+    matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
+    mesh.receiveShadow=true;parent.add(mesh);
   }
 }
 function mountainRanges(parent,track,{height,clear},random) {

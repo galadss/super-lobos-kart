@@ -138,7 +138,7 @@ function setCircuit(index){
   const start=next.sample(0);camera.position.set(start.x+12,start.y+14,start.z+16);
   const {light,biome}=next;
   scene.background.set(light.fog);scene.fog.color.set(light.fog);
-  scene.fog.density=biome==='space'?.0026:biome==='deep'?.0105:light.dark?.0062:.0051;
+  scene.fog.density=biome==='space'?.0026:biome==='deep'?.008:light.dark?.0041:.00345;
   ambient.color.set(light.ambient);ambient.intensity=light.fill;
   moonLight.color.set(light.light);moonLight.intensity=light.strength;
   fill.color.set(light.dark?'#a5ebff':'#fff1cf');
@@ -1361,7 +1361,7 @@ function updateCamera(dt){
   if(currentTrack.dives.length){
     const amount=S.view==='race'?S.racers[S.selected].group.userData.immersion||0:0;
     scene.fog.color.set(currentTrack.light.fog).lerp(oceanFog,amount);
-    scene.fog.density=mix(currentTrack.light.dark?.0062:.0051,.017,amount);
+    scene.fog.density=mix(currentTrack.light.dark?.0041:.00345,.014,amount);
   }
   const overlay=ui.querySelector('.track-preview');
   if(S.countdown<=3)overlay?.remove();
@@ -1397,7 +1397,7 @@ function updateCamera(dt){
     }
   }
   sky.position.copy(camera.position);
-  trackWorld.view(camera,S.view!=='race',S.economy);
+  trackWorld.view(camera,S.view!=='race',S.economy,dt);
   trackWorld.update(camera,S.view==='race'?S.time:S.pan,S.view==='race'?S.racers:[],S.view==='race'?9-S.countdown:0);
   moonLight.position.copy(camera.position).addScaledVector(skyMaterial.uniforms.sunDir.value,52);
   moonLight.target.position.copy(camera.position);if(!moonLight.target.parent)scene.add(moonLight.target);

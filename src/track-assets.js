@@ -56,16 +56,23 @@ const shapes = {
   rock:new THREE.DodecahedronGeometry(.5,0), sphere:new THREE.SphereGeometry(.5,10,7),
   ring:new THREE.TorusGeometry(.38,.12,7,16), wedge:wedgeGeometry()
 };
+// Keep the same transforms and palette for both tiers. Thin spikes and arches
+// retain their outline instead of disappearing when their rings simplify.
+const coarse={...shapes,cyl:new THREE.CylinderGeometry(.5,.5,1,5,1,true),
+  cone:new THREE.ConeGeometry(.5,1,5,1,true),ico:new THREE.IcosahedronGeometry(.5,0),
+  rock:new THREE.OctahedronGeometry(.56,0),sphere:new THREE.IcosahedronGeometry(.5,0),
+  ring:new THREE.TorusGeometry(.38,.12,3,8)};
+const bankMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,side:THREE.DoubleSide});
 const materialCache = new Map(), modelCache = new Map();
 function material(color) {
   if (!materialCache.has(color)) materialCache.set(color,new THREE.MeshStandardMaterial({color,roughness:.72,side:THREE.DoubleSide}));
   return materialCache.get(color);
 }
 
-function buildModel(spec,category) {
+function buildModel(spec,category,bank=false,far=false) {
   const p=palettes[spec.theme], parts=[];
   const add=(shape,x,y,z,sx,sy,sz,color,rx=0,ry=0,rz=0)=>{
-    const mesh=new THREE.Mesh(shapes[shape],material(p[color]||color));
+    const mesh=new THREE.Mesh((far?coarse:shapes)[shape],material(p[color]||color));
     mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz); mesh.rotation.set(rx,ry,rz);
     mesh.updateMatrix();
     const source=mesh.geometry, geo=source.index?source.toNonIndexed():source.clone();
@@ -74,6 +81,11 @@ function buildModel(spec,category) {
   const box=(x,y,z,a,b,c,col,rx=0,ry=0,rz=0)=>add('box',x,y,z,a,b,c,col,rx,ry,rz);
   const pine=(x,z,h,col='foliage')=>{
     add('cyl',x,h*.23,z,h*.12,h*.46,h*.12,'base');
+    if(far){
+      add('cone',x,h*.52,z,h*.65,h*.62,h*.65,col);
+      add('cone',x,h*.83,z,h*.41,h*.48,h*.41,'light');
+      return;
+    }
     for(let j=0;j<3;j++)add('cone',x,h*(.45+j*.19),z,h*(.65-j*.12),h*.48,h*(.65-j*.12),j===2?'light':col);
   };
   const rock=(x,z,s,col='rock',y=0)=>add('rock',x,y+s*.32,z,s,s*.75,s*.83,col,0,x*.7,z*.2);
@@ -187,6 +199,14 @@ function buildModel(spec,category) {
     debris:()=>{rock(-.5,0,1.1);rock(.5,.2,1);add('ico',0,.35,-.4,.8,.6,.8,'base')}
   };
   (kinds[spec.kind]||(()=>rock(0,0,1)))();
+  if(bank){
+    for(const {geo,mat} of parts){
+      const colors=new Float32Array(geo.attributes.position.count*3);
+      for(let i=0;i<colors.length;i+=3)mat.color.toArray(colors,i);
+      geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    }
+    return mergeGeometries(parts.map(p=>p.geo),false);
+  }
   const group=new THREE.Group();group.name=spec.name;
   const byMaterial=new Map();
   for(const part of parts){const a=byMaterial.get(part.mat)||[];a.push(part.geo);byMaterial.set(part.mat,a)}
@@ -198,4 +218,18 @@ export function getTrackModel(category,id) {
   const key=category+':'+id;
   if(!modelCache.has(key))modelCache.set(key,buildModel((category==='decor'?DECORATIONS:OBSTACLES)[id],category));
   return modelCache.get(key).clone();
+}
+
+export function decorationBank(id,count){
+  const key='bank:'+id;
+  if(!modelCache.has(key)){
+    const high=buildModel(DECORATIONS[id],'decor',true);
+    const low=buildModel(DECORATIONS[id],'decor',true,true);
+    modelCache.set(key,{high,low:low.attributes.position.count<high.attributes.position.count*.85?low:null});
+  }
+  const {high,low}=modelCache.get(key);
+  const mesh=new THREE.InstancedMesh(high,bankMaterial,count);
+  mesh.userData.sharedTrackGeometry=true;mesh.userData.solid='land';
+  mesh.userData.coarse=low;
+  return mesh;
 }

@@ -266,15 +266,17 @@ export function populate(root,track,land,clock){
    function append(piece){
      const {type,c,sx,sy,sz,pitch,roll,mode,pivot}=piece;
      const solid=!mode&&!sky;
-     const key=[Math.floor(j/10),solid].join(':');
-     if(!groups.has(key))groups.set(key,{positions:[],colors:[],motion:[],anchors:[],indices:[],solid});
-     const {positions,colors,motion,anchors,indices}=groups.get(key);
+     const key=solid;
+     if(!groups.has(key))groups.set(key,{positions:[],colors:[],motion:[],anchors:[],indices:[],patches:[],solid});
+     const {positions,colors,motion,anchors,indices,patches}=groups.get(key);
+     if(patches.at(-1)?.site!==j)patches.push({site:j,offset:indices.length,bounds:new T.Box3(),motion:!solid});
      const shape=shapes[type],start=positions.length/3;
      part.position.set(piece.x,piece.y,piece.z);
      part.rotation.set(pitch,0,roll);part.scale.set(sx,sy,sz);part.updateMatrix();
      part.matrix.premultiply(transform.matrix);ink.set(c);
      for(let i=0;i<shape.attributes.position.count;i++){
        v.fromBufferAttribute(shape.attributes.position,i).applyMatrix4(part.matrix);
+       patches.at(-1).bounds.expandByPoint(v);
        positions.push(v.x,v.y,v.z);colors.push(ink.r,ink.g,ink.b);
        motion.push(mode,j*2.37,x,z);anchors.push(p.x,height+pivot*scale,p.z);
      }
@@ -293,6 +295,8 @@ export function populate(root,track,land,clock){
      geo.setAttribute(key,new T.Float32BufferAttribute(arr,size));
    geo.setIndex(row.indices);geo.computeVertexNormals();geo.computeBoundingSphere();geo.boundingSphere.radius+=14;
    const mesh=new T.Mesh(geo,material);mesh.userData.tile=true;
+   mesh.userData.patches=row.patches;
+   row.patches.forEach((patch,i)=>{patch.indices=geo.index.array.subarray(patch.offset,row.patches[i+1]?.offset)});
    if(row.solid)mesh.userData.solid='land';
    root.add(mesh);
  }
